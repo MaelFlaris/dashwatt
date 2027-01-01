@@ -57,7 +57,7 @@ Toutes les variables sont facultatives.
 | `E208_HOTES` | Noms de domaine autorisés, séparés par des virgules |
 | `E208_MOT_DE_PASSE` | Mot de passe de la page, 10 caractères minimum |
 | `E208_PROXY_SECRET` | Remplace le mot de passe derrière un proxy authentifié |
-| `E208_VIN` | Voiture à suivre si le compte en compte plusieurs |
+| `E208_VIN` | Voiture à suivre, si le compte en contient plusieurs |
 | `E208_CARTES` | `0` désactive les téléchargements (bornes, météo, trafic) |
 
 Import de l'historique, factures, sauvegarde et développement : voir le [guide](docs/guide.md).
@@ -66,13 +66,13 @@ Import de l'historique, factures, sauvegarde et développement : voir le [guide]
 
 - **Stockage local** : trajets, positions et accès au compte restent dans le volume Docker `donnees`.
 - **Identifiants enregistrés en clair** si « Rester connecté » est coché. Protégez la machine et ses sauvegardes.
-- **Envois limités** : identifiants vers le constructeur, alertes chiffrées vers le service de notification du navigateur. Ni trajets ni positions.
+- **Aucun envoi de trajets ni de positions**. Seuls sortent les identifiants, vers le constructeur, et les alertes chiffrées, vers le service de notification du navigateur.
 - **Lecture seule** : aucune commande n'est envoyée à la voiture.
 
 ## Limites
 
 - **Accès non officiel** : projet sans lien avec Stellantis, qui peut modifier ou fermer l'accès à tout moment.
-- **Testé avec un compte Peugeot réel**. Les autres marques n'ont été vérifiées que sur un serveur simulé.
+- **Testé avec un compte Peugeot uniquement**. Les autres marques restent à vérifier.
 - **Valeurs par défaut de la e-208**, signalées comme telles, jusqu'à ce que vos mesures les remplacent.
 - **Estimations** : conservez une marge avant une borne.
 
