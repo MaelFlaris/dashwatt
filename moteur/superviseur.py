@@ -8,7 +8,7 @@ Le chef d'orchestre : un seul programme à lancer. Bibliothèque standard seulem
   - les calculs et les cartes, à leur rythme ;
   - le serveur de la page (serveur.py).
 
-Variables : E208_DONNEES, E208_PORT, E208_MOT_DE_PASSE, E208_HOTES, E208_CARTES (voir README), E208_DEMO=1 pour un essai sans compte.
+Variables : DASHWATT_DONNEES, DASHWATT_PORT, DASHWATT_MOT_DE_PASSE, DASHWATT_HOTES, DASHWATT_CARTES (voir README), DASHWATT_DEMO=1 pour un essai sans compte.
 """
 import gzip
 import hashlib
@@ -25,9 +25,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-DEMO = os.environ.get("E208_DEMO") == "1"
+DEMO = os.environ.get("DASHWATT_DEMO") == "1"
 if DEMO:                                   # jamais dans les vraies données
-    os.environ["E208_DONNEES"] = tempfile.mkdtemp(prefix="e208-demo-")
+    os.environ["DASHWATT_DONNEES"] = tempfile.mkdtemp(prefix="dashwatt-demo-")
 for d in ("analyse", "moteur"):
     sys.path.insert(0, str(RACINE / d))
 import alerte                               # noqa: E402
@@ -35,8 +35,8 @@ import chemins                              # noqa: E402
 import jeton                                # noqa: E402
 import serveur                              # noqa: E402
 
-PSACC = os.environ.get("E208_PSACC", "psa-car-controller")
-PYTHON_PSA = os.environ.get("E208_PYTHON_PSA", "python3")
+PSACC = os.environ.get("DASHWATT_PSACC", "psa-car-controller")
+PYTHON_PSA = os.environ.get("DASHWATT_PYTHON_PSA", "python3")
 CONFIG, ATTENTE = chemins.COLLECTE / "config.json", chemins.COLLECTE / "connexion-en-attente.json"
 BATTEMENT = chemins.COLLECTE / "battement"
 A_GARDER = "compte-en-attente.json"         # à côté du compte : les identifiants d'une connexion à finir à la main
@@ -62,8 +62,8 @@ class Collecteur:
     def demarrer(self):
         self.arreter()
         self.verdict, self.quand, self.debut = None, None, maintenant()
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("E208_MOT", "E208_PROXY"))}
-        env.update(PYTHONPATH=str(RACINE / "moteur" / "greffe"), E208_COLLECTE=str(chemins.COLLECTE), PYTHONUNBUFFERED="1")
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("DASHWATT_MOT", "DASHWATT_PROXY"))}
+        env.update(PYTHONPATH=str(RACINE / "moteur" / "greffe"), DASHWATT_COLLECTE=str(chemins.COLLECTE), PYTHONUNBUFFERED="1")
         # --remote-disable : lecture seule. Ni commande à distance, ni code SMS, ni verrouillage de la voiture.
         self.p = subprocess.Popen([PSACC, "-r", "-R", "1", "--remote-disable", "-l", "127.0.0.1", "-p", "5000"],
                                   cwd=chemins.COLLECTE, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -133,7 +133,7 @@ class Superviseur:
         try:
             r = subprocess.run([PYTHON_PSA, str(RACINE / "moteur" / "connexion.py"), action], cwd=chemins.COLLECTE,
                                input=json.dumps(entree or {}), capture_output=True, text=True, timeout=delai,
-                               env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "E208_MOT_DE_PASSE", "E208_PROXY_SECRET")})
+                               env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "DASHWATT_MOT_DE_PASSE", "DASHWATT_PROXY_SECRET")})
             dit = json.loads(r.stdout.strip().splitlines()[-1])
             dire(f"connexion ({action}) : code {r.returncode}", dit.get("detail") or "")
             return r.returncode, dit["message"]
@@ -302,7 +302,7 @@ class Superviseur:
         return True
 
     def calcul(self, programme, *args, delai=600):
-        env = {k: v for k, v in os.environ.items() if k not in ("E208_MOT_DE_PASSE", "E208_PROXY_SECRET")}
+        env = {k: v for k, v in os.environ.items() if k not in ("DASHWATT_MOT_DE_PASSE", "DASHWATT_PROXY_SECRET")}
         env["PYTHONPATH"] = os.pathsep.join(str(RACINE / d) for d in ("analyse", "calcul", "cartes"))
         try:
             r = subprocess.run([sys.executable, str(RACINE / programme), *args], env=env, timeout=delai, text=True,
@@ -347,7 +347,7 @@ class Superviseur:
         """pousser.py, avec le Python de psa_car_controller. None s'il échoue."""
         try:
             r = subprocess.run([PYTHON_PSA, str(RACINE / "moteur" / "pousser.py"), action], cwd=chemins.COLLECTE, input=json.dumps(entree or {}), capture_output=True,
-                               text=True, timeout=150, env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "E208_MOT_DE_PASSE", "E208_PROXY_SECRET")})
+                               text=True, timeout=150, env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "DASHWATT_MOT_DE_PASSE", "DASHWATT_PROXY_SECRET")})
             return json.loads(r.stdout)
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
@@ -406,7 +406,7 @@ class Superviseur:
 
     def boucle_cartes(self):
         while not self.fin.wait(5 if not (chemins.PAGE / "bornes.json").exists() else 300):
-            if os.environ.get("E208_CARTES") == "0" or not (CONFIG.exists() or DEMO):
+            if os.environ.get("DASHWATT_CARTES") == "0" or not (CONFIG.exists() or DEMO):
                 self.fin.wait(60)
                 continue
             self.calcul("cartes/previsions.py", "--si-utile")

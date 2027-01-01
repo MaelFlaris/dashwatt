@@ -6,14 +6,14 @@ FROM ${BASE}
 COPY requirements.lock /tmp/requirements.lock
 RUN python3 -m venv --without-pip /calculs \
  && python3 -m pip --python /calculs/bin/python install --no-cache-dir --only-binary :all: -r /tmp/requirements.lock \
- && useradd --uid 8208 --create-home e208 \
- && mkdir -p /donnees && chown e208:e208 /donnees && chmod 700 /donnees \
+ && useradd --uid 8208 --create-home dashwatt \
+ && mkdir -p /donnees && chown dashwatt:dashwatt /donnees && chmod 700 /donnees \
  && chmod a+rx /root && chmod -R a+rX /root/.cache/ms-playwright
 
 COPY . /app
-ENV E208_DONNEES=/donnees E208_ECOUTE=0.0.0.0 E208_PORT=8208 TZ=Europe/Paris PYTHONDONTWRITEBYTECODE=1 \
-    PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright HOME=/home/e208
-USER e208
+ENV DASHWATT_DONNEES=/donnees DASHWATT_ECOUTE=0.0.0.0 DASHWATT_PORT=8208 TZ=Europe/Paris PYTHONDONTWRITEBYTECODE=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright HOME=/home/dashwatt
+USER dashwatt
 WORKDIR /app
 VOLUME /donnees
 EXPOSE 8208

@@ -13,6 +13,6 @@ jobs:
       - run: python outils/verifier.py
       - run: pip install -r requirements.lock pytest
       - run: python -m pytest -q tests
-      - run: docker build -t e208-ouvert .
+      - run: docker build -t dashwatt .
       - name: Renouvellement du jeton, vrai collecteur contre faux serveur
-        run: docker run --rm --network none -v "$PWD/tests:/app/tests:ro" --entrypoint /calculs/bin/python e208-ouvert tests/dans_image.py
+        run: docker run --rm --network none -v "$PWD/tests:/app/tests:ro" --entrypoint /calculs/bin/python dashwatt tests/dans_image.py

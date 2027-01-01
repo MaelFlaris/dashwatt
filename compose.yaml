@@ -1,8 +1,8 @@
 services:
-  e208:
+  dashwatt:
     build: .
-    image: e208-ouvert
-    container_name: e208
+    image: dashwatt
+    container_name: dashwatt
     init: true
     restart: unless-stopped
     stop_grace_period: 70s             # le temps de finir un renouvellement du jeton
@@ -13,11 +13,11 @@ services:
       - donnees:/donnees
     environment:
       TZ: ${TZ:-Europe/Paris}          # fuseau des journées et des heures
-      E208_HOTES: ${E208_HOTES:-}
-      E208_MOT_DE_PASSE: ${E208_MOT_DE_PASSE:-}
-      E208_PROXY_SECRET: ${E208_PROXY_SECRET:-}
-      E208_VIN: ${E208_VIN:-}
-      E208_CARTES: ${E208_CARTES:-}
+      DASHWATT_HOTES: ${DASHWATT_HOTES:-}
+      DASHWATT_MOT_DE_PASSE: ${DASHWATT_MOT_DE_PASSE:-}
+      DASHWATT_PROXY_SECRET: ${DASHWATT_PROXY_SECRET:-}
+      DASHWATT_VIN: ${DASHWATT_VIN:-}
+      DASHWATT_CARTES: ${DASHWATT_CARTES:-}
     cap_drop: [ALL]
     logging:
       driver: json-file

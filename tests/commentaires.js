@@ -1,6 +1,6 @@
 // Aucune phrase figée : deux conducteurs inventés, très différents, ne doivent pas lire les mêmes chiffres.
 // Deux pages ouvertes, puis : node tests/commentaires.js http://127.0.0.1:8301 http://127.0.0.1:8302
-//   E208_DONNEES=/tmp/a python3 demo/fabriquer.py --profil ville   (puis calcul/generer.py) ; idem dans /tmp/b avec --profil route
+//   DASHWATT_DONNEES=/tmp/a python3 demo/fabriquer.py --profil ville   (puis calcul/generer.py) ; idem dans /tmp/b avec --profil route
 // Demande puppeteer-core et Chrome (CHROME=/chemin/vers/chrome).
 const puppeteer = require('puppeteer-core');
 // Les étiquettes courtes (« Pour 100 km ») se répètent, c'est normal. Parmi les phrases, seules constantes permises : des règles de calcul, dites comme telles.

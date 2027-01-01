@@ -1,4 +1,4 @@
-# Guide
+# Guide DashWatt
 
 ## Compte
 
@@ -55,18 +55,18 @@ Hors de France, ajoutez une colonne `pays` ou préfixez le code postal : `CH-100
 **Adresses précises du calculateur** : à télécharger par département, ici Paris et le Rhône.
 
 ```sh
-docker compose exec e208 /calculs/bin/python cartes/rues.py 75 69
+docker compose exec dashwatt /calculs/bin/python cartes/rues.py 75 69
 ```
 
 ## Proxy authentifié
 
-Avec Authelia ou oauth2-proxy, définissez `E208_PROXY_SECRET` (32 caractères minimum). Le proxy doit le transmettre à chaque requête dans l'en-tête `X-E208-Proxy`.
+Avec Authelia ou oauth2-proxy, définissez `DASHWATT_PROXY_SECRET` (32 caractères minimum). Le proxy doit le transmettre à chaque requête dans l'en-tête `X-DashWatt-Proxy`.
 
 ## Sauvegarde
 
 ```sh
 docker compose stop
-docker compose cp e208:/donnees ./sauvegarde
+docker compose cp dashwatt:/donnees ./sauvegarde
 docker compose start
 ```
 

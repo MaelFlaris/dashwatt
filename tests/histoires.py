@@ -4,7 +4,7 @@ Des conducteurs inventés, très différents, pour éprouver la page. Aucun de c
 Pour les tests seulement : ce fichier n'est pas dans l'image Docker (.dockerignore).
 
     python3 tests/histoires.py                       la liste
-    E208_DONNEES=/tmp/essai python3 tests/histoires.py voyageur
+    DASHWATT_DONNEES=/tmp/essai python3 tests/histoires.py voyageur
 
 `verite.json` garde ce que la voiture inventée a vraiment fait : tests/test_histoires.py y compare les calculs.
 """

@@ -29,7 +29,7 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import urljoin
 
-ICI = os.environ.get("E208_COLLECTE") or os.getcwd()
+ICI = os.environ.get("DASHWATT_COLLECTE") or os.getcwd()
 SORTIE = os.path.join(ICI, "releves.jsonl")
 BRUT = os.path.join(ICI, "brut")
 BATTEMENT = os.path.join(ICI, "battement")   # date de la dernière réponse, même identique : lu par superviseur.py
@@ -384,7 +384,7 @@ def installer():
         r = voitures(self)
         if not self.vehicles_list and memoire.get("liste") == 404:
             print("aucune voiture compatible", flush=True)          # lu par jeton.py
-        une_seule(self.vehicles_list, os.environ.get("E208_VIN"))
+        une_seule(self.vehicles_list, os.environ.get("DASHWATT_VIN"))
         self.vehicles_list.save_cars()
         return r
 

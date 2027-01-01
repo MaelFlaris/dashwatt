@@ -25,7 +25,7 @@ def test_valeurs_de_depart_proches_des_chiffres_publies():
 @pytest.mark.parametrize("jours,options,attendu", [(4, ["--neuve"], {"vitesse": True, "charge": True}), (45, ["--neuve"], {"charge": True}),
                                                    (330, [], {"route": False, "charge": False, "lenteur": False})])
 def test_calcul_entier(tmp_path, jours, options, attendu):
-    env = {**os.environ, "E208_DONNEES": str(tmp_path), "PYTHONPATH": os.pathsep.join(str(R / d) for d in ("analyse", "calcul", "cartes"))}
+    env = {**os.environ, "DASHWATT_DONNEES": str(tmp_path), "PYTHONPATH": os.pathsep.join(str(R / d) for d in ("analyse", "calcul", "cartes"))}
     subprocess.run([sys.executable, R / "demo/fabriquer.py", "--jours", str(jours), *options], env=env, check=True)
     p = subprocess.run([sys.executable, R / "calcul/generer.py"], env=env, capture_output=True, text=True)
     assert p.returncode == 0, p.stderr[-800:]
@@ -39,7 +39,7 @@ def test_calcul_entier(tmp_path, jours, options, attendu):
 
 def test_assez_de_trajets_par_temps_chaud(tmp_path):
     """Le jour où les mesures remplacent les valeurs publiées : la page doit encore s'écrire, et la précision paraître."""
-    env = {**os.environ, "E208_DONNEES": str(tmp_path), "PYTHONPATH": os.pathsep.join(str(R / d) for d in ("analyse", "calcul", "cartes"))}
+    env = {**os.environ, "DASHWATT_DONNEES": str(tmp_path), "PYTHONPATH": os.pathsep.join(str(R / d) for d in ("analyse", "calcul", "cartes"))}
     subprocess.run([sys.executable, R / "demo/fabriquer.py", "--fin", "2026-08-31"], env=env, check=True)
     p = subprocess.run([sys.executable, R / "calcul/generer.py"], env=env, capture_output=True, text=True)
     assert p.returncode == 0, p.stderr[-800:]
@@ -49,7 +49,7 @@ def test_assez_de_trajets_par_temps_chaud(tmp_path):
 
 @pytest.mark.parametrize("profil,nom,kwh", [("ville", "e-208", 46), ("route", "Corsa-e", 46)])
 def test_la_page_parle_de_la_bonne_voiture(tmp_path, profil, nom, kwh):
-    env = {**os.environ, "E208_DONNEES": str(tmp_path), "PYTHONPATH": os.pathsep.join(str(R / d) for d in ("analyse", "calcul", "cartes"))}
+    env = {**os.environ, "DASHWATT_DONNEES": str(tmp_path), "PYTHONPATH": os.pathsep.join(str(R / d) for d in ("analyse", "calcul", "cartes"))}
     subprocess.run([sys.executable, R / "demo/fabriquer.py", "--jours", "70", "--profil", profil], env=env, check=True)
     assert subprocess.run([sys.executable, R / "calcul/generer.py"], env=env).returncode == 0
     d = json.loads((tmp_path / "page" / "donnees.json").read_text())
@@ -58,7 +58,7 @@ def test_la_page_parle_de_la_bonne_voiture(tmp_path, profil, nom, kwh):
 
 
 def test_sans_trajet_on_attend(tmp_path):
-    env = {**os.environ, "E208_DONNEES": str(tmp_path)}
+    env = {**os.environ, "DASHWATT_DONNEES": str(tmp_path)}
     p = subprocess.run([sys.executable, R / "calcul/generer.py"], env=env, capture_output=True, text=True)
     assert p.returncode == 0 and not (tmp_path / "page" / "donnees.json").exists()
 

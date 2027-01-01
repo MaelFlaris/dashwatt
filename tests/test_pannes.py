@@ -18,7 +18,7 @@ g.main()
 
 def test_une_section_en_erreur_est_annoncee(tmp_path):
     """Dans un programme à part : les chemins sont fixés au chargement. Avec la voiture de démonstration."""
-    env = {**os.environ, "E208_DONNEES": str(tmp_path),
+    env = {**os.environ, "DASHWATT_DONNEES": str(tmp_path),
            "PYTHONPATH": os.pathsep.join(str(RACINE / d) for d in ("analyse", "calcul", "cartes"))}
     subprocess.run([sys.executable, str(RACINE / "demo" / "fabriquer.py"), "--jours", "120"], env=env, check=True)
     subprocess.run([sys.executable, "-c", SABOTAGE], env=env, check=True)

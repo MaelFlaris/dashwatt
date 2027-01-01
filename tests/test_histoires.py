@@ -20,7 +20,7 @@ def calculee(tmp_path_factory):
     def faire(nom):
         if nom not in faites:
             d = tmp_path_factory.mktemp(nom)
-            env = {**os.environ, "E208_DONNEES": str(d), "PYTHONPATH": os.pathsep.join(str(R / x) for x in ("analyse", "calcul", "cartes"))}
+            env = {**os.environ, "DASHWATT_DONNEES": str(d), "PYTHONPATH": os.pathsep.join(str(R / x) for x in ("analyse", "calcul", "cartes"))}
             subprocess.run([sys.executable, R / "tests/histoires.py", nom], env=env, check=True, capture_output=True)
             p = subprocess.run([sys.executable, R / "calcul/generer.py"], env=env, capture_output=True, text=True)
             assert p.returncode == 0, p.stderr[-900:]

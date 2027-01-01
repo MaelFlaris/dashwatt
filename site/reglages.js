@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 let E = null, saisie = false, provisoire = null, lu = 0;
 
 async function envoyer(chemin, corps = {}, brut = false) {
-  const r = await fetch(`api/${chemin}`, {method: 'POST', headers: {'X-E208': '1', 'Content-Type': brut ? 'text/csv' : 'application/json'}, body: brut ? corps : JSON.stringify(corps)});
+  const r = await fetch(`api/${chemin}`, {method: 'POST', headers: {'X-DashWatt': '1', 'Content-Type': brut ? 'text/csv' : 'application/json'}, body: brut ? corps : JSON.stringify(corps)});
   const x = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(x.erreur || 'Le serveur ne répond pas.');
   return x;

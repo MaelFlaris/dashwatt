@@ -1,6 +1,6 @@
-# Suivi de voiture électrique
+# DashWatt
 
-Tableau de bord auto-hébergé pour les voitures électriques Peugeot, Citroën, DS, Opel et Vauxhall. La synchronisation est automatique, à partir du compte MyPeugeot, MyCitroën, MyDS, MyOpel ou MyVauxhall.
+Tableau de bord auto-hébergé pour voiture électrique Peugeot, Citroën, DS, Opel ou Vauxhall. La synchronisation est automatique, à partir du compte MyPeugeot, MyCitroën, MyDS, MyOpel ou MyVauxhall.
 
 ![Accueil, consommation par longueur de trajet, vitesse de recharge](docs/apercu.png)
 
@@ -18,8 +18,8 @@ Tableau de bord auto-hébergé pour les voitures électriques Peugeot, Citroën,
 Prérequis : [Docker](https://docs.docker.com/get-docker/), 3 Go de disque et une machine allumée en permanence (Intel/AMD ou ARM, 64 bits).
 
 ```sh
-git clone https://github.com/MaelFlaris/e208-ouvert.git
-cd e208-ouvert
+git clone https://github.com/MaelFlaris/dashwatt.git
+cd dashwatt
 docker compose up -d --build
 ```
 
@@ -28,7 +28,7 @@ Ouvrez <http://localhost:8208> et connectez-vous avec les identifiants de votre 
 Démonstration sans compte :
 
 ```sh
-docker compose run --rm --build --service-ports -e E208_DEMO=1 e208
+docker compose run --rm --build --service-ports -e DASHWATT_DEMO=1 dashwatt
 ```
 
 ## Accès à distance
@@ -36,8 +36,8 @@ docker compose run --rm --build --service-ports -e E208_DEMO=1 e208
 Un proxy HTTPS et un mot de passe sont nécessaires. Créez un fichier `.env` à côté de `compose.yaml`, puis relancez `docker compose up -d` :
 
 ```sh
-E208_HOTES=voiture.exemple.fr
-E208_MOT_DE_PASSE=dix-caracteres-minimum
+DASHWATT_HOTES=voiture.exemple.fr
+DASHWATT_MOT_DE_PASSE=dix-caracteres-minimum
 ```
 
 Exemple avec Caddy :
@@ -54,11 +54,11 @@ Toutes les variables sont facultatives.
 
 | Variable | Rôle |
 |---|---|
-| `E208_HOTES` | Noms de domaine autorisés, séparés par des virgules |
-| `E208_MOT_DE_PASSE` | Mot de passe de la page, 10 caractères minimum |
-| `E208_PROXY_SECRET` | Remplace le mot de passe derrière un proxy authentifié |
-| `E208_VIN` | Voiture à suivre, si le compte en contient plusieurs |
-| `E208_CARTES` | `0` désactive les téléchargements (bornes, météo, trafic) |
+| `DASHWATT_HOTES` | Noms de domaine autorisés, séparés par des virgules |
+| `DASHWATT_MOT_DE_PASSE` | Mot de passe de la page, 10 caractères minimum |
+| `DASHWATT_PROXY_SECRET` | Remplace le mot de passe derrière un proxy authentifié |
+| `DASHWATT_VIN` | Voiture à suivre, si le compte en contient plusieurs |
+| `DASHWATT_CARTES` | `0` désactive les téléchargements (bornes, météo, trafic) |
 
 Import de l'historique, factures, sauvegarde et développement : voir le [guide](docs/guide.md).
 

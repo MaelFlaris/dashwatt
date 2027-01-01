@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-DONNEES = Path(os.environ.get("E208_DONNEES") or RACINE / "donnees")
+DONNEES = Path(os.environ.get("DASHWATT_DONNEES") or RACINE / "donnees")
 
 COLLECTE = DONNEES / "collecte"            # le collecteur y travaille : config.json, info.db, releves.jsonl, brut/
 PAGE = DONNEES / "page"                    # les JSON calculés ou téléchargés que la page lit

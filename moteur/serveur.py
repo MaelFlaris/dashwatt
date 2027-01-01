@@ -1,11 +1,11 @@
 """
 Le serveur de la page. Bibliothèque standard seulement, et rien d'autre que ce qui est listé ici ne sort.
 
-Par défaut il ne répond qu'aux adresses de cet ordinateur (localhost). Pour l'ouvrir ailleurs : E208_HOTES (les noms
-autorisés) ET E208_MOT_DE_PASSE, derrière un proxy HTTPS. Sans mot de passe, il refuse de démarrer.
+Par défaut il ne répond qu'aux adresses de cet ordinateur (localhost). Pour l'ouvrir ailleurs : DASHWATT_HOTES (les noms
+autorisés) ET DASHWATT_MOT_DE_PASSE, derrière un proxy HTTPS. Sans mot de passe, il refuse de démarrer.
 
-Si ce proxy demande déjà de se connecter : E208_PROXY_SECRET à la place du mot de passe. Le proxy le joint à chaque demande dans
-l'en-tête X-E208-Proxy ; sans lui, rien ne sort, même pour un voisin qui joindrait le programme sans passer par le proxy.
+Si ce proxy demande déjà de se connecter : DASHWATT_PROXY_SECRET à la place du mot de passe. Le proxy le joint à chaque demande dans
+l'en-tête X-DashWatt-Proxy ; sans lui, rien ne sort, même pour un voisin qui joindrait le programme sans passer par le proxy.
 """
 import gzip
 import hashlib
@@ -63,11 +63,11 @@ class Acces:
     def __init__(self, passe, hotes, secret=None):
         self.secret = secret or ""
         if self.secret and len(self.secret) < 32:
-            raise SystemExit("E208_PROXY_SECRET est trop court : 32 caractères au moins.")
+            raise SystemExit("DASHWATT_PROXY_SECRET est trop court : 32 caractères au moins.")
         self.passe, self.hotes = passe or "", {h.strip().lower() for h in hotes.split(",") if h.strip()}
         if self.hotes and len(self.passe) < 10 and not (self.secret and not self.passe):
-            raise SystemExit("E208_HOTES ouvre la page à d'autres appareils : il faut aussi E208_MOT_DE_PASSE, 10 caractères au moins.")
-        self.cle = hashlib.scrypt(self.passe.encode(), salt=b"e208-session", n=2**14, r=8, p=1) if self.passe else b""
+            raise SystemExit("DASHWATT_HOTES ouvre la page à d'autres appareils : il faut aussi DASHWATT_MOT_DE_PASSE, 10 caractères au moins.")
+        self.cle = hashlib.scrypt(self.passe.encode(), salt=b"dashwatt-session", n=2**14, r=8, p=1) if self.passe else b""
         self.essais, self.verrou = [], threading.Lock()
 
     def hote_permis(self, entete):
@@ -85,7 +85,7 @@ class Acces:
     def entre(self, cookies):
         if not self.passe:
             return True
-        m = re.search(r"(?:^|;\s*)e208=(\d{1,12})\.([0-9a-f]{64})", cookies or "")
+        m = re.search(r"(?:^|;\s*)dashwatt=(\d{1,12})\.([0-9a-f]{64})", cookies or "")
         return bool(m) and 0 <= time.time() - int(m[1]) < DUREE and hmac.compare_digest(self.jeton(int(m[1])), f"{m[1]}.{m[2]}")
 
     def essayer(self, mot):
@@ -120,7 +120,7 @@ def controler_factures(texte):
 
 
 class Page(BaseHTTPRequestHandler):
-    server_version, sys_version, protocol_version = "e208", "", "HTTP/1.1"
+    server_version, sys_version, protocol_version = "dashwatt", "", "HTTP/1.1"
     timeout = 60
     sup, acces, demo, memoire = None, None, False, {}
 
@@ -175,8 +175,8 @@ class Page(BaseHTTPRequestHandler):
         if nom == "healthz":
             return self.repondre(200, b"ok\n", "text/plain")
         if not self.acces.hote_permis(self.headers.get("Host")):
-            return self.repondre(403, "Adresse non autorisée : voir E208_HOTES dans le README.".encode(), "text/plain")
-        if not self.acces.par_le_proxy(self.headers.get("X-E208-Proxy")):
+            return self.repondre(403, "Adresse non autorisée : voir DASHWATT_HOTES dans le README.".encode(), "text/plain")
+        if not self.acces.par_le_proxy(self.headers.get("X-DashWatt-Proxy")):
             return self.repondre(403, b"{}")
         entre = self.acces.entre(self.headers.get("Cookie"))
         if nom == "reglages":
@@ -224,12 +224,12 @@ class Page(BaseHTTPRequestHandler):
             self.json(e.code, {"erreur": str(e)}, Connection="close")
 
     def agir(self, chemin):
-        if not self.acces.par_le_proxy(self.headers.get("X-E208-Proxy")):
+        if not self.acces.par_le_proxy(self.headers.get("X-DashWatt-Proxy")):
             raise Refus(403, "Demande refusée.")
         origine = self.headers.get("Origin")
         if not self.acces.hote_permis(self.headers.get("Host")) or (origine and not self.acces.hote_permis(urlparse(origine).netloc)):
             raise Refus(403, "Adresse non autorisée.")
-        if self.headers.get("X-E208") != "1":                    # un autre site ne peut pas envoyer cet en-tête
+        if self.headers.get("X-DashWatt") != "1":                    # un autre site ne peut pas envoyer cet en-tête
             raise Refus(403, "Demande refusée.")
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -241,13 +241,13 @@ class Page(BaseHTTPRequestHandler):
         if chemin == "/api/entrer":
             s = " Secure;" if self.headers.get("X-Forwarded-Proto") == "https" else ""
             jeton = self.acces.essayer(self.objet(corps).get("mot", ""))
-            return self.json(200, {}, Set_Cookie=f"e208={jeton}; Path=/; Max-Age={DUREE}; HttpOnly;{s} SameSite=Strict")
+            return self.json(200, {}, Set_Cookie=f"dashwatt={jeton}; Path=/; Max-Age={DUREE}; HttpOnly;{s} SameSite=Strict")
         if not self.acces.entre(self.headers.get("Cookie")):
             raise Refus(401, "Session expirée.")
         if chemin == "/api/sortir":
-            return self.json(200, {}, Set_Cookie="e208=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
+            return self.json(200, {}, Set_Cookie="dashwatt=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
         if self.demo and chemin != "/api/reglages":
-            raise Refus(400, "Mode démonstration : relancez sans E208_DEMO pour connecter un compte.")
+            raise Refus(400, "Mode démonstration : relancez sans DASHWATT_DEMO pour connecter un compte.")
         actions = {"/api/connexion": self.connexion, "/api/code": self.code, "/api/manuel": self.manuel, "/api/delier": self.delier,
                    "/api/effacer": self.effacer, "/api/alerte": self.alerter,
                    "/api/reglages": self.regler, "/api/export": self.export, "/api/factures": self.factures}
@@ -337,9 +337,9 @@ class Page(BaseHTTPRequestHandler):
 
 
 def creer(superviseur, demo=False, port=None, ecoute=None):
-    acces = Acces(os.environ.get("E208_MOT_DE_PASSE"), os.environ.get("E208_HOTES", ""), os.environ.get("E208_PROXY_SECRET"))
-    classe = type("PageE208", (Page,), {"sup": superviseur, "acces": acces, "demo": demo, "memoire": {}})
-    web = ThreadingHTTPServer((ecoute or os.environ.get("E208_ECOUTE", "127.0.0.1"),
-                               int(os.environ.get("E208_PORT", "8208")) if port is None else port), classe)
+    acces = Acces(os.environ.get("DASHWATT_MOT_DE_PASSE"), os.environ.get("DASHWATT_HOTES", ""), os.environ.get("DASHWATT_PROXY_SECRET"))
+    classe = type("PageDashWatt", (Page,), {"sup": superviseur, "acces": acces, "demo": demo, "memoire": {}})
+    web = ThreadingHTTPServer((ecoute or os.environ.get("DASHWATT_ECOUTE", "127.0.0.1"),
+                               int(os.environ.get("DASHWATT_PORT", "8208")) if port is None else port), classe)
     web.daemon_threads = True
     return web

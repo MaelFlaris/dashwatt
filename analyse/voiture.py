@@ -22,4 +22,4 @@ def lire():
         kwh = kwh if 10 <= kwh <= 150 else None
     except (TypeError, ValueError):
         kwh = None
-    return {"nom": nom, "marque": marque, "appli": APPLIS.get(marque, "l'application"), "kwh": kwh, "connue": nom.lower().replace(" ", "") in ("e-208", "e208")}
+    return {"nom": nom, "marque": marque, "appli": APPLIS.get(marque, "l'application"), "kwh": kwh, "connue": nom.lower().replace(" ", "") in ("e-208", "dashwatt")}

@@ -2,7 +2,7 @@
 """
 Une voiture inventée, pour essayer sans compte ou faire tourner les tests. Aucun de ces trajets n'a eu lieu.
 
-    E208_DONNEES=/tmp/essai python3 demo/fabriquer.py [--jours 300] [--neuve] [--profil route]
+    DASHWATT_DONNEES=/tmp/essai python3 demo/fabriquer.py [--jours 300] [--neuve] [--profil route]
 
 --neuve : ce qu'on a juste après avoir relié son compte (ni export, ni factures, ni relevés anciens).
 --profil route : un tout autre conducteur (longs trajets, recharge à la maison, aucune facture). Comparer ce que la page dit

@@ -22,7 +22,7 @@ MOTIFS = {
     "clé privée": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY"),
     "jeton": re.compile(r"\b(gh[pousr]_\w{30,}|github_pat_\w{30,}|sk-[\w-]{30,}|AKIA[0-9A-Z]{16})\b"),
     "e-mail": re.compile(r"\b[\w.+-]+@[\w-]+\.[a-z]{2,}\b", re.I),
-    "dossier personnel": re.compile(r"/home/(?!e208\b)\w+|/Users/\w+"),
+    "dossier personnel": re.compile(r"/home/(?!dashwatt\b)\w+|/Users/\w+"),
 }
 FICTIFS = re.compile(r"VR3(TEST|ABCDEF)|AP-ACNT200000000000|@(exemple|example)\.|a@b\.fr|noreply@|git@github|//a@fcm\.", re.I)
 

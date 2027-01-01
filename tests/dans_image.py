@@ -2,7 +2,7 @@
 Le renouvellement du jeton, éprouvé pour de vrai : le vrai psa_car_controller, sa vraie bibliothèque OAuth et son vrai
 navigateur caché, contre un faux serveur Peugeot lancé ici. Aucun compte, aucun accès à Internet.
 
-    docker run --rm --network none -v "$PWD/tests:/app/tests:ro" --entrypoint /calculs/bin/python e208-ouvert tests/dans_image.py
+    docker run --rm --network none -v "$PWD/tests:/app/tests:ro" --entrypoint /calculs/bin/python dashwatt tests/dans_image.py
 
 Comme chez Peugeot : un jeton de renouvellement ne sert qu'une fois, et l'accès expire. Durée : cinq minutes environ.
 Seule la lecture de l'application Android (identifiants du client, téléchargés de GitHub) est remplacée.
@@ -23,9 +23,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 RACINE = Path(__file__).resolve().parent.parent
-TMP = Path(tempfile.mkdtemp(prefix="e208-image-"))
-os.environ.update(E208_DONNEES=str(TMP / "donnees"), E208_PSACC=str(TMP / "psa-car-controller"), E208_PYTHON_PSA=str(TMP / "python-psa"))
-os.environ.pop("E208_DEMO", None)
+TMP = Path(tempfile.mkdtemp(prefix="dashwatt-image-"))
+os.environ.update(DASHWATT_DONNEES=str(TMP / "donnees"), DASHWATT_PSACC=str(TMP / "psa-car-controller"), DASHWATT_PYTHON_PSA=str(TMP / "python-psa"))
+os.environ.pop("DASHWATT_DEMO", None)
 VIN, MDP = "VR3TESTTESTTEST01", "le-bon-mot"
 TRAJETS = 137
 
