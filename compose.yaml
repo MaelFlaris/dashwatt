@@ -1,0 +1,26 @@
+services:
+  e208:
+    build: .
+    image: e208-ouvert
+    container_name: e208
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 70s             # le temps de finir un renouvellement du jeton
+    ports:
+      # 127.0.0.1 : la page n'est visible que depuis cette machine. Pour l'ouvrir ailleurs, lire « Accès à distance » dans le README.
+      - "127.0.0.1:8208:8208"
+    volumes:
+      - donnees:/donnees
+    environment:
+      TZ: ${TZ:-Europe/Paris}          # fuseau des journées et des heures
+      E208_HOTES: ${E208_HOTES:-}
+      E208_MOT_DE_PASSE: ${E208_MOT_DE_PASSE:-}
+      E208_PROXY_SECRET: ${E208_PROXY_SECRET:-}
+      E208_VIN: ${E208_VIN:-}
+      E208_CARTES: ${E208_CARTES:-}
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+volumes:
+  donnees:

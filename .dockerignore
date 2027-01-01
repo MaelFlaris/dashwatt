@@ -1,0 +1,12 @@
+.git
+.github
+donnees
+tests
+**/__pycache__
+*.md
+compose.yaml
+.env
+.pytest_cache
+outils
+Dockerfile
+docs

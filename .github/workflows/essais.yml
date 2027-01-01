@@ -1,0 +1,18 @@
+name: essais
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python outils/verifier.py
+      - run: pip install -r requirements.lock pytest
+      - run: python -m pytest -q tests
+      - run: docker build -t e208-ouvert .
+      - name: Renouvellement du jeton, vrai collecteur contre faux serveur
+        run: docker run --rm --network none -v "$PWD/tests:/app/tests:ro" --entrypoint /calculs/bin/python e208-ouvert tests/dans_image.py

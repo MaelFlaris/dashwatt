@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Compte et réglages</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="reglages.js" defer></script>
+</head>
+<body class="reglages">
+<div class="wrap">
+  <header><img src="icone.svg" alt="" width="56" height="56" id="logo" hidden><h1 id="titre">Compte et réglages</h1><p class="sous" id="retour" hidden><a href="./">Retour aux mesures</a></p></header>
+  <noscript><p class="carte alerte">Cette page a besoin de JavaScript.</p></noscript>
+  <main>
+  <section id="entrer" hidden><div class="carte"><h2>Mot de passe</h2>
+    <form class="champs" id="f-entrer"><label for="i-mot">Mot de passe de cette page<input type="password" id="i-mot" autocomplete="current-password" required></label>
+      <p><button type="submit">Entrer</button></p></form><p class="sous erreur" id="dit-entrer" role="alert"></p></div></section>
+
+  <div id="tout" hidden>
+  <section id="compte"><div class="carte"><h2 id="t-compte">Votre compte</h2>
+    <ul class="depart" id="cases"></ul>
+    <p id="suite" role="status"></p>
+    <form id="f-compte" hidden>
+      <fieldset class="marques"><legend>Votre application</legend>
+        <label><input type="radio" name="marque" value="peugeot" checked><span>MyPeugeot</span></label><label><input type="radio" name="marque" value="citroen"><span>MyCitroën</span></label><label><input type="radio" name="marque" value="ds"><span>MyDS</span></label><label><input type="radio" name="marque" value="opel"><span>MyOpel</span></label><label><input type="radio" name="marque" value="vauxhall"><span>MyVauxhall</span></label></fieldset>
+      <label for="i-email">E-mail<input type="email" id="i-email" autocomplete="username" required></label>
+      <label for="i-passe">Mot de passe<input type="password" id="i-passe" autocomplete="current-password" required></label>
+      <div class="rang-aide"><label class="case" for="i-garder"><input type="checkbox" id="i-garder" checked> Rester connecté</label><button type="button" class="aide" aria-expanded="false" aria-controls="a-garder" aria-label="Aide : Rester connecté">i</button><span class="sous infobulle" id="a-garder" hidden>Enregistre vos identifiants sur le serveur pour la reconnexion automatique.</span></div>
+      <button type="submit">Se connecter</button>
+      <p class="sous" id="ou">Identifiants de votre application mobile, transmis uniquement au constructeur.</p>
+      <details id="d-pays"><summary>Pays du compte : <span id="o-pays">France</span></summary><label for="i-pays">Pays du compte<select id="i-pays" autocomplete="country"></select></label></details></form>
+    <form class="champs" id="f-code" hidden>
+      <ol class="sous"><li>Ouvrez <a id="lien" target="_blank" rel="noreferrer noopener">la page de connexion de votre marque</a> sur un ordinateur, et appuyez sur F12, onglet « Réseau ».</li>
+        <li>Connectez-vous et acceptez. La page ne change pas : c'est normal.</li>
+        <li>Dans la liste, copiez l'adresse qui commence par <code id="scheme">mymap://</code> et collez-la ci-dessous, sous 5 minutes.</li></ol>
+      <label for="i-code">Adresse copiée<input id="i-code" autocomplete="off" spellcheck="false" required></label>
+      <p><button type="submit">Terminer</button></p></form>
+    <p class="actions"><button type="button" class="bouton" id="sortir" hidden>Se déconnecter</button> <button type="button" class="bouton" id="changer" hidden>Modifier le mot de passe enregistré</button> <button type="button" class="bouton" id="manuel" hidden>Reconnexion manuelle</button> <button type="button" class="bouton" id="verrouiller" hidden>Verrouiller cette page</button> <button type="button" class="bouton" id="purger" hidden>Supprimer les trajets</button></p>
+    <p class="sous erreur" id="dit-compte" role="alert"></p>
+    <dialog id="d-sortir" aria-labelledby="d-titre"><h2 id="d-titre">Se déconnecter</h2>
+      <p id="d-dit"></p>
+      <p class="actions"><button type="button" class="bouton" id="d-garder">Conserver les trajets</button> <button type="button" class="bouton danger" id="d-effacer">Tout supprimer</button> <button type="button" class="bouton" id="d-annuler">Annuler</button></p></dialog></div></section>
+
+  <section id="voiture"><div class="carte"><h2>Votre voiture</h2>
+    <ul class="depart" id="trouve"></ul>
+    <details id="d-corriger"><summary>Modifier</summary>
+    <form class="champs" id="f-voiture">
+      <label for="i-batterie">Batterie<select id="i-batterie"><option value="auto">Automatique</option><option value="50">50 kWh (moteur de 136 ch)</option><option value="51">51 kWh (moteur de 156 ch)</option><option value="autre">Autre</option></select></label>
+      <label for="i-kwh" id="l-kwh" hidden>Capacité utile, en kWh<input type="number" id="i-kwh" min="10" max="150" step="0.1"></label>
+      <label for="i-prix">Tarif borne rapide, en €/kWh<input type="number" id="i-prix" min="0.05" max="2" step="0.01" placeholder="Automatique"></label>
+      <p><button type="submit">Enregistrer</button></p></form></details>
+    <p class="sous" id="dit-voiture" role="status"></p></div></section>
+
+  <section id="alertes" hidden><div class="carte"><h2 class="avec-aide">Alerte de recharge <button type="button" class="aide" aria-expanded="false" aria-controls="a-alertes" aria-label="Aide : Alerte de recharge">i</button></h2><p class="sous infobulle" id="a-alertes" hidden>Notification 5 minutes avant 80 %, puis à 80 % si la recharge continue. À activer sur chaque appareil.</p>
+    <ul class="depart" id="alerte-etat"></ul>
+    <p class="actions"><button type="button" class="bouton" id="al-activer" hidden>Activer</button> <button type="button" class="bouton" id="al-essai" hidden>Tester</button> <button type="button" class="bouton" id="al-retirer" hidden>Désactiver</button></p>
+    <p class="sous" id="dit-alertes" role="status"></p></div></section>
+
+  <section id="provisoire"><div class="carte"><h2 class="avec-aide">Personnalisation des calculs <button type="button" class="aide" aria-expanded="false" aria-controls="a-perso" aria-label="Aide : Personnalisation des calculs">i</button></h2><p class="sous infobulle" id="a-perso" hidden>Valeurs par défaut de la e-208, remplacées par vos mesures.</p>
+    <ul class="depart" id="avance"></ul></div></section>
+
+  <section id="fichiers"><div class="carte"><details><summary>Importer des données</summary>
+    <div class="champs">
+      <label for="i-export">Historique des trajets (CSV), au-delà de 60 jours<input type="file" id="i-export" accept=".csv,text/csv"></label>
+      <label for="i-factures">Factures de recharge (CSV), pour vos tarifs réels<input type="file" id="i-factures" accept=".csv,text/csv"></label></div></details>
+    <p class="sous" id="dit-fichiers" role="status"></p></div></section>
+  </div>
+  </main>
+</div>
+</body>
+</html>

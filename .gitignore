@@ -1,0 +1,11 @@
+# Jamais de données ni de secrets ici. Avant un envoi : python3 outils/verifier.py
+donnees/
+.env
+__pycache__/
+.venv/
+.pytest_cache/
+*.csv
+*.db
+*.jsonl
+config.json
+compte.json

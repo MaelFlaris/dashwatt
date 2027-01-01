@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f1720" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
+<title>Suivi de votre voiture</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="donnees.json" as="fetch" crossorigin>
+<script src="app.js" defer></script>
+</head>
+<body class="attente">
+<div class="wrap">
+  <header><h1>Votre voiture</h1><p class="sous" id="periode">Chargement des mesures…</p><p class="sous"><a href="reglages#compte" id="lien-compte">Compte</a> <a href="reglages#voiture">Réglages</a> <a href="reglages#provisoire" id="provisoire" hidden></a></p></header>
+  <nav id="menu" aria-label="Rubriques"><a href="#resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Accueil</a><a href="#trajet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21L9 3h6l4 18M12 6v3M12 12v3M12 18v3"/></svg>Trajet</a><a href="#recharge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-12h-6z"/></svg>Recharge</a><a href="#conso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 17v-5M11 17V8M16 17V4"/></svg>Conso</a><a href="#donnees"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Historique</a></nav>
+  <div id="alerte" role="status"></div>
+  <noscript><p class="carte alerte">Cette page a besoin de JavaScript pour dessiner les mesures.</p></noscript>
+  <main>
+  <div class="vue" data-vue="resume" data-nom="Accueil">
+  <div id="dash">
+  <div class="carte" id="etat" hidden></div>
+  <div class="carte" id="aller"><h2>Où allez-vous ?</h2>
+    <p id="aller-reprendre" hidden></p>
+    <form class="champs" id="f-aller"><label for="i-aller"><span class="sous">Depuis votre position</span><input type="search" id="i-aller" list="villes-aller" autocomplete="off" placeholder="Commune, code postal ou adresse"></label><datalist id="villes-aller"></datalist>
+    <p><button type="submit">Calculer</button></p></form>
+    <p id="aller-recents" hidden></p>
+  </div>
+  <a class="carte lien-carte" id="vers-attendre" href="#attendre" hidden></a>
+  <div id="tableau"></div>
+  <a class="carte t" id="sept" href="#s-calendrier" hidden></a>
+  <nav class="touches" aria-label="Raccourcis"><button type="button" id="etat-bornes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-12h-6z"/></svg>Bornes autour de moi</button><a href="#s-portee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/></svg>Zone accessible</a><a href="#voiture" id="vers-voiture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3.5 10h17M12 14v7M9.500 13a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0"/></svg>Mode voiture</a></nav>
+  </div>
+  <details id="etat-aide" hidden><summary>Méthode de calcul</summary><p class="note"></p></details>
+  </div>
+
+  <div class="vue" data-vue="trajet" data-nom="Trajet" hidden>
+  <section id="s-route" data-volet="arrets" data-groupe="Préparer" data-court="Calculer un trajet" data-dit="Le plus rapide, avec recharges, relief et météo">
+    <h2>Calculer un trajet</h2>
+    <p class="note">Votre position reste dans ce navigateur, sauf ouverture de Maps ou Waze.</p>
+    <div class="carte">
+      <form class="champs" id="f-route">
+        <label for="i-de-ville">Départ<input type="search" id="i-de-ville" list="villes-de" autocomplete="off" placeholder="Commune ou code postal"></label><datalist id="villes-de"></datalist>
+        <label for="i-vers-ville">Destination<input type="search" id="i-vers-ville" list="villes-vers" autocomplete="off" placeholder="Commune ou code postal"></label><datalist id="villes-vers"></datalist><p class="recents" id="route-recents" role="group" aria-label="Destinations récentes" hidden></p>
+        <label for="i-rue" id="l-rue" hidden>Rue ou lieu-dit (facultatif)<input type="search" id="i-rue" list="rues" autocomplete="off" placeholder="Nom de la rue"></label><datalist id="rues"></datalist>
+        <label for="i-route-niveau">Batterie au départ <output id="o-route-niveau"></output><input type="range" id="i-route-niveau" min="5" max="100"></label>
+        <div id="etapes"></div><datalist id="villes-etapes"></datalist>
+        <p><button type="submit">Calculer</button> <button type="button" id="route-ici">Partir de ma position</button> <button type="button" id="route-etape">Ajouter une étape</button> <button type="button" id="route-inverser">Inverser</button></p>
+        <details class="options"><summary id="options-dit">Options : horaire, niveau à l'arrivée, bornes, péages, chargement</summary><div class="champs">
+          <label for="i-route-sens">Horaire<select id="i-route-sens"><option value="" selected>Partir à</option><option value="arriver">Arriver avant</option></select></label>
+          <label for="i-route-heure">Jour et heure (vide : départ maintenant)<input type="datetime-local" id="i-route-heure"></label>
+          <label for="i-route-arrivee">Arriver avec au moins<select id="i-route-arrivee"><option value="5">5 %, recharge à destination</option><option value="10">10 %</option><option value="15" selected>15 %</option><option value="30">30 %</option><option value="50">50 %</option><option value="70">70 %</option></select></label>
+          <label for="i-route-kw">Bornes<select id="i-route-kw"><option value="50" selected>Toutes, dès 50 kW</option><option value="100">100 kW et plus</option><option value="150">150 kW et plus</option></select></label>
+          <label for="i-route-bord">À bord<select id="i-route-bord"><option value="">Conducteur seul ou habituel</option><option value="passagers">Deux passagers de plus</option><option value="pleine">Voiture pleine, avec bagages</option></select></label>
+          <label for="i-route-dehors">Équipement extérieur<select id="i-route-dehors"><option value="">Aucun équipement</option><option value="coffre">Coffre de toit</option><option value="velos">Vélos sur le hayon</option></select></label>
+          <label class="case" for="i-route-gratuit"><input type="checkbox" id="i-route-gratuit"> Éviter les péages</label></div></details>
+      </form>
+      <p id="route-resume" hidden><b></b> <button type="button">Modifier</button></p>
+      <p class="sous" id="route-dit" role="status"></p>
+      <div id="route-plan"></div>
+      <div id="carte-trajet" class="v-arrets" hidden><svg id="g-carte" aria-describedby="route-dit" role="img" aria-label="Carte du trajet"></svg></div>
+      <div id="route-evenements" class="v-route" hidden><h3>Signalé sur votre route</h3><ul class="faits" id="evenements"></ul><p class="note" id="evenements-note"></p></div>
+      <div id="route-detail" class="v-route" hidden><h3 id="route-besoin-t">Facteurs de consommation du trajet</h3><p id="route-besoin"></p><ul id="route-parts"></ul><p id="route-bloque" hidden></p>
+        <svg id="g-profil" data-h="262" role="img" aria-label="Altitude et niveau de batterie prévu le long du trajet"></svg></div>
+      <details id="route-quand" class="v-vitesse" hidden><summary>Heure de départ selon la météo</summary><p id="quand-dit" aria-live="polite"></p><div class="table" id="quand-table"></div><p class="note" id="quand-note"></p></details>
+      <details id="route-autres" class="v-arrets" hidden><summary>Autres bornes sur ce trajet</summary><ul class="faits" id="route-liste"></ul></details>
+      <p class="note" id="route-note" hidden></p></div>
+  </section>
+  <section id="s-calcul" data-groupe="Préparer" data-court="Batterie à l'arrivée" data-dit="Combien de batterie il restera, selon la distance">
+    <h2>Batterie à l'arrivée</h2>
+    <p class="desc" id="cal-dit0"></p>
+    <div class="carte">
+      <form class="champs" id="calcul">
+        <label for="i-niveau">Batterie au départ <output id="o-niveau"></output><input type="range" id="i-niveau" min="5" max="100" step="1"></label>
+        <label for="i-distance">Distance <output id="o-distance"></output><input type="range" id="i-distance" min="5" max="300" step="5" value="100"></label>
+        <label class="case" for="i-retour"><input type="checkbox" id="i-retour"> Aller-retour, sans recharger sur place</label>
+        <label>Allure<select id="i-allure"></select></label>
+        <label id="l-saison">Saison<select id="i-saison"><option value="chaud">Temps chaud</option><option value="hiver">Hiver</option></select></label>
+      </form>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <p class="note" id="verdict-note"></p>
+    </div>
+  </section>
+  <section id="s-portee" data-groupe="Préparer" data-court="Zone accessible" data-dit="Ce qui est à portée sans recharger, sur une carte">
+    <h2>Zone accessible sans recharge</h2>
+    <div class="carte">
+      <form class="champs" id="f-portee">
+        <label for="i-por-ville">Départ<input type="search" id="i-por-ville" list="villes-por" autocomplete="off" placeholder="Commune ou code postal"></label><datalist id="villes-por"></datalist>
+        <label for="i-por-niveau">Batterie au départ <output id="o-por-niveau"></output><input type="range" id="i-por-niveau" min="5" max="100"></label>
+        <label class="case" for="i-por-retour"><input type="checkbox" id="i-por-retour"> Aller-retour, sans recharger sur place</label>
+        <label for="i-por-allure">Sur autoroute<select id="i-por-allure"><option value="90">90 km/h</option><option value="110" selected>110 km/h</option><option value="120">120 km/h</option><option value="130">130 km/h</option></select></label>
+        <p><button type="button" id="por-ici">Partir de ma position</button></p>
+      </form>
+      <p id="portee-dit" role="status"></p>
+      <div id="portee" hidden>
+        <svg id="g-portee" aria-describedby="portee-dit" role="img" aria-label="Carte des routes atteintes sans recharger"></svg>
+        <div class="legende"><span><i class="pave serie"></i>accessible</span><span><i class="pave p-peut-l"></i>accessible, marge faible</span><span id="portee-leg"><i class="rond"></i>borne de 50 kW et plus</span></div>
+        <ul class="depart" id="portee-bornes" hidden></ul>
+        <h3 id="portee-villes-t">Villes accessibles</h3><ul class="faits" id="portee-villes"></ul>
+        <p class="note" id="portee-note"></p></div>
+    </div>
+  </section>
+  <section id="s-long" data-groupe="Préparer" data-court="Vitesse et arrêts" data-dit="Sur un long trajet, à quelle allure rouler ?">
+    <h2>Long trajet : vitesse et arrêts</h2>
+    <p class="desc" id="voy-desc"></p>
+    <div class="choix" id="distances" role="group" aria-label="Distance"></div>
+    <div class="choix" id="saisons" role="group" aria-label="Saison"></div>
+    <div class="carte" id="voyage"></div><p class="note" id="voy-note"></p>
+  </section>
+  <section id="s-ecarts" data-groupe="Fiabilité" data-court="Prévu et réel" data-dit="Le calcul comparé à vos derniers trajets" hidden>
+    <h2>Prévu et réel</h2>
+    <p class="desc" id="ecarts-dit"></p>
+    <div class="carte"><ul class="faits" id="ecarts"></ul></div>
+  </section>
+  <section id="s-vrais" data-groupe="Fiabilité" data-court="Longs trajets" data-dit="Vos longs voyages, contre le calcul" hidden>
+    <h2>Longs trajets : durée réelle et calculée</h2>
+    <p class="desc" id="vrais-desc"></p>
+    <div class="carte"><ul class="depart" id="vrais-cases"></ul>
+      <div class="legende espace"><span><i class="pave serie"></i>sur la route</span><span><i class="pave reel"></i>à l'arrêt</span><span><i class="repere"></i>durée calculée</span></div>
+      <svg id="g-vrais" aria-describedby="vrais-note" data-h="0" role="img" aria-label="Durée réelle de vos longs voyages, route et arrêts, contre la durée calculée"></svg>
+      <details><summary>Données détaillées</summary><div class="table" id="t-vrais"></div></details><p class="note" id="vrais-note"></p></div>
+  </section>
+  <section id="s-retro" data-groupe="Fiabilité" data-court="Écart de prévision" data-dit="Jusqu'où se fier à la prévision" hidden>
+    <h2>Fiabilité des prévisions</h2>
+    <p class="desc" id="retro-desc"></p>
+    <div class="carte">
+      <div class="legende"><span><i class="point serie"></i>un trajet</span><span><i class="tirets"></i>prévision exacte</span><span><i class="pave bande"></i>marge du calculateur</span></div>
+      <svg id="g-retro" aria-describedby="retro-desc" data-h="300" role="img" aria-label="Batterie prévue et batterie réellement utilisée"></svg>
+      </div>
+  </section>
+  </div>
+
+  <div class="vue" data-vue="conso" data-nom="Conso" hidden>
+  <section id="s-bref" data-groupe="En un coup d'œil" data-court="L'essentiel" data-dit="Vos chiffres clés et ce qu'il faut en retenir">
+    <h2>L'essentiel</h2>
+    <div class="grille" id="tuiles"></div>
+    <div class="carte conseils"><ul id="conseils"></ul></div>
+  </section>
+  <section id="s-vitesse" data-groupe="Facteurs de consommation" data-court="Vitesse" data-dit="De la ville à l'autoroute">
+    <h2>Consommation selon la vitesse (plus de 15 °C)</h2>
+    <p class="desc" id="vit-desc"></p>
+    <div class="carte">
+      <div class="legende"><span><i></i><b id="vit-qui">votre voiture</b>, intervalle à 95 %</span><span><i class="point"></i>un trajet de 5 km ou plus</span></div>
+      <svg id="g-vitesse" aria-describedby="vit-desc" data-h="320" role="img" aria-label="Consommation selon la vitesse"></svg>
+      <details open><summary>Données détaillées</summary><div class="table" id="t-vitesse"></div></details>
+    </div>
+  </section>
+  <section id="s-temperature" data-groupe="Facteurs de consommation" data-court="Température" data-dit="Ce que coûte le froid" hidden>
+    <h2>Consommation selon la température</h2>
+    <p class="desc" id="temp-desc"></p>
+    <div class="carte"><ul class="depart" id="temp-chiffres" hidden></ul>
+      <div class="legende"><span><i></i>trajets de moins de 5 km</span><span><i class="reel"></i>trajets de 5 à 20 km</span></div>
+      <svg id="g-temperature" aria-describedby="temp-note" data-h="300" role="img" aria-label="Consommation selon la température extérieure"></svg>
+      <p class="note" id="temp-note"></p>
+      <p class="note garder" id="attente-dit" hidden></p>
+      <details><summary>Données détaillées</summary><div class="table" id="t-temperature"></div></details>
+    </div>
+  </section>
+  <section id="s-usage" data-groupe="Facteurs de consommation" data-court="Longueur du trajet" data-dit="Où part votre batterie">
+    <h2>Consommation selon la longueur</h2>
+    <p class="desc" id="parts-note"></p><p class="note">% de batterie aux 100 km, intervalle à 95 % calculé d'après la variation entre journées.</p>
+    <div class="carte"><ul class="depart" id="lon-cases"></ul><h3>Répartition de la consommation</h3>
+      <div class="legende" id="parts-legende"></div>
+      <svg id="g-parts" aria-describedby="parts-note" data-h="112" role="img" aria-label="Part des trajets, des kilomètres et de la batterie selon la longueur"></svg>
+            <details><summary>Vitesse et autonomie</summary><div class="table" id="longueurs"></div></details></div>
+  </section>
+  <section id="s-mois" data-groupe="Facteurs de consommation" data-court="Évolution mensuelle" data-dit="Comment elle évolue">
+    <h2>Consommation mensuelle par longueur de trajet</h2>
+    <div class="carte">
+      <p class="desc" id="mpm-note"></p><p class="note">% de batterie aux 100 km. Barre : intervalle à 95 %.</p>
+      <svg id="g-mpm" aria-describedby="mpm-note" data-h="236" role="img" aria-label="Consommation mois par mois, pour trois longueurs de trajet"></svg>
+      <details><summary>Données détaillées</summary><div class="table" id="t-mois"></div>
+        <p class="note">Intervalles qui se recouvrent : écart non significatif. « — » : moins de 5 trajets ou de 5 journées.</p></details></div>
+    <div id="mois-causes" hidden><h3>Évolution sur un mois</h3><p class="desc" id="causes-dit"></p><div class="tuiles3" id="causes"></div></div>
+  </section>
+  <section id="s-repete" data-groupe="Facteurs de consommation" data-court="Effet du froid" data-dit="Le même trajet, à deux températures" hidden>
+    <h2>Même trajet selon la température</h2>
+    <p class="desc" id="rep-desc"></p>
+    <div class="carte"><svg id="g-repete" data-h="0" role="img" aria-describedby="rep-desc" aria-label="Batterie prise par votre trajet le plus répété, selon la température"></svg>
+      <p class="note" id="rep-note"></p></div>
+  </section>
+  <section id="s-annonce" data-groupe="Autonomie affichée" data-court="Affichée et réelle" data-dit="À quoi se fier au tableau de bord" hidden>
+    <h2>Autonomie affichée et réelle</h2>
+    <p class="desc" id="ann-desc"></p>
+    <div class="carte">
+      <div class="legende"><span><i></i>affichée</span><span><i class="reel"></i>réelle estimée, intervalle à 95 %</span></div>
+      <svg id="g-annonce" aria-describedby="ann-desc" data-h="300" role="img" aria-label="Autonomie affichée et réelle selon le niveau de batterie"></svg>
+    </div>
+    <div class="carte espace"><div class="duo"><div><h3>Autonomie affichée consommée par km roulé</h3>
+      <svg id="g-perte-km" aria-describedby="ann-note" data-demi data-h="210" role="img" aria-label="Kilomètres affichés perdus par kilomètre roulé"></svg>
+      </div><div><h3>Consommation réelle aux 100 km</h3>
+      <svg id="g-perte-bat" aria-describedby="ann-note" data-demi data-h="210" role="img" aria-label="Batterie perdue aux 100 km"></svg></div></div>
+      <p class="note" id="ann-note"></p>
+      <details><summary>Données détaillées</summary><div class="table" id="t-annonce"></div></details></div>
+  </section>
+  <section id="s-ann-mois" data-groupe="Autonomie affichée" data-court="Autonomie par mois" data-dit="Ce que promet la voiture, mois par mois" hidden>
+    <h2>Autonomie affichée par mois</h2>
+    <p class="desc" id="ann-mois-desc"></p>
+    <div class="carte"><ul class="depart" id="ann-mois-cases"></ul><details><summary>Données détaillées</summary><div class="table" id="t-ann-mois"></div>
+      <p class="note">Km pour 100 % de batterie. « Affiché » : valeur au départ, rapportée à 100 %. Batterie haute : 60 % et plus ; basse : 20 à 60 %.</p></details></div>
+  </section>
+  </div>
+
+  <div class="vue" data-vue="recharge" data-nom="Recharge" hidden>
+  <section id="s-bornes" data-groupe="En déplacement" data-court="Trouver une borne" data-dit="Bornes rapides près de vous ou d'une ville">
+    <h2>Trouver une borne rapide</h2>
+    <p class="note">Recherche traitée dans ce navigateur.</p>
+    <div class="carte">
+      <form class="champs" id="f-bornes" role="search">
+        <label for="i-ville">Ville<input type="search" id="i-ville" list="villes" autocomplete="off" placeholder="Commune ou code postal"></label><datalist id="villes"></datalist><p class="recents" id="bornes-recents" role="group" aria-label="Destinations récentes" hidden></p>
+        <label for="i-kw">Puissance<select id="i-kw"><option value="50">50 kW et plus</option><option value="100" selected>100 kW et plus</option><option value="150">150 kW et plus</option></select></label>
+        <label class="case" for="i-libres"><input type="checkbox" id="i-libres"> Places disponibles uniquement</label>
+        <p><button type="button" id="bornes-ici">Autour de moi</button></p>
+      </form>
+      <p class="sous" id="bornes-dit" role="status"></p>
+      <ul class="faits" id="bornes-liste"></ul>
+      <button type="button" class="bouton" id="bornes-plus" hidden>Voir plus de bornes</button>
+      <p class="note" id="bornes-note" hidden></p></div>
+  </section>
+  <section id="attendre" data-groupe="En déplacement" data-court="Rejoindre une borne" data-dit="La batterie suffit-elle pour votre distance ?" hidden>
+    <h2 id="attendre-titre"></h2>
+    <div class="carte">
+    <form class="champs" id="f-attendre"><label for="i-but">Distance <output id="o-but"></output><input type="range" id="i-but" min="2" max="120" step="1"></label><label for="i-cote">Relief<select id="i-cote"><option value="0">Plat</option><option value="250" selected>Modéré ou inconnu</option><option value="600">Montagne</option></select></label></form>
+    <div id="attendre-dit" aria-live="polite"></div>
+    <p class="note" id="attendre-note"></p>
+    </div>
+  </section>
+  <section id="s-temps" data-groupe="En déplacement" data-court="Temps de recharge" data-dit="Combien de minutes pour le niveau voulu">
+    <h2>Temps de recharge</h2>
+    <p class="desc" id="temps-desc"></p>
+    <div class="carte">
+      <form class="champs" id="temps">
+        <label for="i-de">Batterie au branchement <output id="o-de"></output><input type="range" id="i-de" min="5" max="95"></label>
+        <label for="i-a">Batterie au départ <output id="o-a"></output><input type="range" id="i-a" min="10" max="100"></label>
+      </form>
+      <div class="verdict" id="temps-verdict" aria-live="polite"></div>
+    </div>
+  </section>
+  <section id="s-prix" data-groupe="Coût" data-court="Coût de recharge" data-dit="Votre coût aux 100 km et par mois">
+    <h2>Coût de la recharge</h2>
+    <div class="carte" id="c-prix">
+      <form class="champs" id="f-prix"><label for="i-prix">Prix du kWh <output id="o-prix"></output><input type="range" id="i-prix" min="0" max="1" step="0.01"></label></form>
+      <div id="prix-mois" hidden><h3>Coût mensuel</h3><ul class="depart" id="pm-chiffres"></ul><p class="sous" id="pm-dit"></p><div id="pm-barres"></div></div><ul class="depart" id="prix-cases" aria-live="polite"></ul><p class="note" id="prix-note"></p></div>
+  </section>
+  <section id="s-essence" data-groupe="Coût" data-court="Comparaison essence" data-dit="Moins cher ou pas ?">
+    <h2>Comparaison avec l'essence</h2>
+    <p class="desc" id="face-desc"></p>
+    <div class="carte" id="c-essence"><form class="champs" id="f-essence"><label for="i-litres">Consommation de la voiture essence <output id="o-litres"></output><input type="range" id="i-litres" min="4" max="10" step="0.5"></label>
+        <label for="i-essence">Prix du litre d'essence <output id="o-essence"></output><input type="range" id="i-essence" min="1.2" max="2.5" step="0.01"></label></form>
+      <ul class="depart" id="face-cases" aria-live="polite"></ul>
+        <div class="legende espace"><span><i class="pave serie"></i>€ aux 100 km, pertes incluses</span><span><i class="repere"></i>voiture essence</span></div>
+        <svg id="g-face" data-h="0" role="img" aria-label="Coût aux 100 km chez chaque réseau de recharge, face à une voiture à essence"></svg>
+      <p class="note" id="face-note"></p></div>
+  </section>
+  <section id="s-prise" data-groupe="Coût" data-court="Recharge à domicile" data-dit="Recharger la nuit sur une prise" hidden>
+    <h2>Recharge sur prise domestique</h2>
+    <p class="desc" id="prise-desc" aria-live="polite"></p>
+    <div class="carte"><form class="champs" id="f-prise"><label for="i-prise-prix">Prix du kWh à la prise <output id="o-prise-prix"></output><input type="range" id="i-prise-prix" min="0.1" max="0.4" step="0.01"></label>
+        <label for="i-prise-h">Temps branché chaque nuit <output id="o-prise-h"></output><input type="range" id="i-prise-h" min="4" max="14" step="1"></label></form>
+      <ul class="depart" id="prise-cases"></ul>
+      <h3 class="espace">Batterie utilisée par jour (%)</h3>
+      <div class="legende espace"><span><i class="pave serie"></i>recharge de nuit suffisante</span><span><i class="pave reel"></i>borne nécessaire</span><span><i class="pave vide"></i>données absentes</span></div>
+      <svg id="g-prise" data-h="0" role="img" aria-label="Batterie utilisée chaque jour, et jours où une recharge en route aurait été nécessaire"></svg>
+      <p class="note" id="prise-note"></p></div>
+  </section>
+  <section id="s-factures" data-groupe="Coût" data-court="Recharges payées" data-dit="Ce que vos recharges ont coûté">
+    <h2>Vos recharges payées</h2>
+    <div class="carte"><p class="sous" id="fac-desc"></p><ul class="depart" id="fac-chiffres"></ul><ul class="depart" id="fac-pays"></ul>
+      <div id="fac-reseaux" hidden><h3 class="espace">Tarifs par réseau en France</h3><p class="sous" id="res-desc"></p>
+        <div class="legende espace"><span><i class="pave serie"></i>€ le kWh</span><span><i class="repere"></i>votre moyenne</span><span>à droite : puissance moyenne</span></div>
+        <svg id="g-reseaux" data-h="0" role="img" aria-label="Prix du kWh payé chez chaque réseau, du moins cher au plus cher"></svg></div>
+      <p class="note" id="fac-note"></p></div>
+  </section>
+  <section id="s-aout" data-groupe="Coût" data-court="Voyage facturé" data-dit="Ce que les bornes ont vraiment fourni" hidden>
+    <h2>Votre plus long voyage facturé</h2>
+    <p class="desc" id="aout-desc"></p>
+    <div class="carte"><ul class="depart" id="aout-cases"></ul><p class="note" id="aout-note"></p></div>
+  </section>
+  <section id="s-habitudes" data-groupe="Vos recharges" data-court="Habitudes" data-dit="Quand et jusqu'où vous rechargez" hidden>
+    <h2>Vos habitudes de recharge</h2>
+    <p class="desc" id="hab-desc"></p>
+    <div class="grille" id="hab-tuiles"></div>
+    <div class="carte espace">
+      <div class="legende"><span><i class="pave"></i>batterie ajoutée</span><span>à droite : km depuis la recharge précédente</span></div>
+      <svg id="g-sessions" aria-describedby="hab-desc" data-h="0" role="img" aria-label="Niveaux de départ et d'arrivée de chaque recharge"></svg>
+      <button type="button" class="bouton" id="ses-plus" hidden></button></div>
+  </section>
+  <section id="s-arrets" data-groupe="Vos recharges" data-court="Vos arrêts" data-dit="Le temps passé à recharger" hidden>
+    <h2>Durée des arrêts de recharge</h2>
+    <p class="desc" id="arr-desc"></p>
+    <ul class="depart" id="arr-cases"></ul>
+    <div class="carte"><h3>Vos derniers arrêts, en minutes</h3>
+      <div class="legende"><span><i class="pave serie"></i>durée réelle</span><span><i class="repere"></i>durée prévue</span></div>
+      <svg id="g-arrets" aria-describedby="arr-desc" data-h="0" role="img" aria-label="Durée de chaque arrêt pour recharger, réelle et prévue"></svg>
+      <p class="note" id="arr-note"></p></div>
+  </section>
+  <section id="s-charge" data-groupe="Vos recharges" data-court="Vitesse de recharge" data-dit="La puissance selon le niveau">
+    <h2>Vitesse de recharge</h2>
+    <p class="desc" id="ch-desc"></p>
+    <div class="carte"><ul class="depart" id="ch-cases"></ul><div class="legende" id="ch-legende"></div><svg id="g-charge" aria-describedby="ch-desc" data-h="240" role="img" aria-label="Vitesse de charge selon le niveau"></svg>
+      <p class="note" id="ch-note"></p>
+      <h3 class="espace">Durée par tranche de 10 %</h3>
+      <svg id="g-tranches" aria-describedby="tr-note" data-h="0" role="img" aria-label="Minutes de recharge pour chaque tranche de 10 % de batterie"></svg>
+      <p class="sous" id="tr-note"></p>
+      <details><summary>Données détaillées</summary><div class="table" id="t-charge"></div></details></div>
+    <div class="carte espace" id="ch-prevu" hidden><h3>Précision des durées</h3><ul class="depart" id="ch-prevu-cases"></ul><p class="note" id="ch-prevu-dit"></p></div>
+  </section>
+  <section id="s-capacite" data-groupe="Vos recharges" data-court="Capacité de la batterie" data-dit="À mesurer avec une seule facture" hidden>
+    <h2>Capacité de la batterie</h2>
+    <p class="desc" id="cap-desc"></p>
+    <div class="carte">
+      <form class="champs" id="f-cap">
+        <label for="i-cap-r">Recharge<select id="i-cap-r"></select></label>
+        <label for="i-cap-k">kWh facturés pour cette recharge<input type="text" inputmode="decimal" id="i-cap-k" autocomplete="off" placeholder="Par exemple 27,4"></label>
+      </form>
+      <div class="verdict" id="cap-dit" aria-live="polite"></div>
+      <p class="note" id="cap-note"></p>
+    </div>
+  </section>
+  <section id="s-soin" data-groupe="Vos recharges" data-court="Préservation" data-dit="Le temps passé trop bas ou trop haut" hidden>
+    <h2>Préservation de la batterie</h2>
+    <p class="desc" id="soin-desc"></p>
+    <div class="carte"><ul class="depart" id="t-soin"></ul><h3>Temps par niveau de batterie</h3>
+      <svg id="g-soin" aria-describedby="soin-desc" data-h="0" role="img" aria-label="Part du temps sous 20 %, entre 20 et 80 %, et au-dessus de 80 % de batterie"></svg>
+      <p class="note" id="soin-note"></p></div>
+  </section>
+  </div>
+
+  <div class="vue" data-vue="donnees" data-nom="Historique" hidden>
+  <section id="s-dernier" data-groupe="Vos trajets" data-court="Dernier trajet" data-dit="Autonomie et batterie, relevé par relevé" hidden>
+    <h2>Votre dernier trajet</h2>
+    <p class="desc" id="traj-autre" hidden></p>
+    <div class="carte" id="c-trajet"><h2 id="traj-titre"></h2><ul class="depart" id="traj-chiffres"></ul><ul class="depart" id="traj-faits" hidden></ul>
+      <div id="traj-tranches" class="espace" hidden><h3>Consommation par portion</h3><p class="sous" id="tr20-dit"></p>
+      <svg id="g-tr20" aria-describedby="tr20-dit" data-h="0" role="img" aria-label="Batterie prise par portion de 20 km"></svg></div>
+      <div class="duo espace"><div><h3>Autonomie affichée</h3>
+      <div class="legende"><span><i></i>affichée</span><span><i class="tirets"></i>1 km affiché = 1 km roulé</span></div>
+      <svg id="g-trajet" aria-describedby="traj-chiffres" data-demi data-h="250" role="img" aria-label="Autonomie affichée pendant le dernier trajet"></svg></div>
+      <div><h3>Batterie</h3>
+      <div class="legende"><span><i class="reel"></i>niveau relevé</span></div>
+      <svg id="g-trajet-bat" aria-describedby="traj-chiffres" data-demi data-h="250" role="img" aria-label="Niveau de batterie pendant le dernier trajet"></svg></div></div></div>
+  </section>
+  <section id="s-journal" data-groupe="Vos trajets" data-court="Journal" data-dit="Tous vos trajets, à trier et télécharger" hidden>
+    <h2>Journal des trajets</h2>
+    <p class="note" id="jou-desc"></p>
+    <div class="choix" id="jou-filtre" role="group" aria-label="Longueur des trajets"></div>
+    <form class="champs" id="f-jou"><label for="jou-mois">Période<select id="jou-mois"></select></label></form>
+    <ul class="depart" id="jou-somme" aria-live="polite"></ul>
+    <div class="carte"><div class="table tableau-triable" id="t-journal"></div>
+      <button type="button" class="bouton" id="jou-plus">Afficher plus de trajets</button>
+      <button type="button" class="bouton" id="jou-csv">Télécharger ces trajets (CSV)</button></div>
+  </section>
+  <section id="s-annee" data-groupe="Vos trajets" data-court="Votre année" data-dit="Vos kilomètres depuis le 1er janvier" hidden>
+    <h2 id="an-titre">Votre année</h2>
+    <p class="desc" id="an-desc"></p>
+    <div class="choix" id="an-choix" role="group" aria-label="Année" hidden></div>
+    <div class="carte"><ul class="depart" id="an-cases"></ul>
+      <h3 class="espace">Kilomètres depuis le 1er janvier</h3>
+      <div class="legende espace"><span><i></i>trajets connus</span><span><i class="tirets"></i>compteur seul, sans trajet</span></div>
+      <svg id="g-annee" aria-describedby="an-desc" data-h="0" role="img" aria-label="Kilomètres cumulés depuis le 1er janvier"></svg>
+      <p class="note" id="an-note"></p></div>
+  </section>
+  <section id="s-records" data-groupe="Vos trajets" data-court="Vos records" data-dit="Le plus loin, le plus sobre, le plus gourmand" hidden>
+    <h2>Vos records</h2>
+    <p class="desc" id="rec-desc"></p>
+    <ul class="depart" id="rec-cases"></ul>
+    <div class="carte"><h3>Trajets classés par consommation</h3>
+      <p class="sous" id="rec-dit"></p>
+      <svg id="g-records" aria-describedby="rec-dit" data-h="0" role="img" aria-label="Batterie aux 100 km de chaque trajet, triée"></svg>
+      <p class="note" id="rec-note"></p></div>
+  </section>
+  <section id="s-calendrier" data-groupe="Vos trajets" data-court="Calendrier" data-dit="Jour par jour" hidden>
+    <h2>Calendrier</h2>
+    <div class="carte" id="sept-bloc" hidden><h3 id="sept-titre"></h3><ul class="depart" id="sept-suite"></ul></div>
+    <div class="carte espace"><p class="sous" id="cal-desc"></p><svg id="g-calendrier" aria-describedby="cal-desc" data-h="0" role="img" aria-label="Kilomètres de chaque journée"></svg>
+      <div class="legende espace" id="cal-legende"></div>
+      <div class="cal-jour"><button type="button" id="cal-avant" aria-label="Jour précédent">‹</button><p id="cal-dit" aria-live="polite"></p><button type="button" id="cal-apres" aria-label="Jour suivant">›</button></div>
+      <ul class="depart" id="cal-chiffres" hidden></ul>
+      <button type="button" class="bouton" id="cal-voir" hidden>Voir ces trajets</button></div>
+    <div class="carte espace"><h3>Vos journées</h3><ul class="depart" id="cal-repere"></ul></div>
+  </section>
+  <section id="s-grandes" data-groupe="Vos trajets" data-court="Grandes journées" data-dit="Celles à 100 km ou plus" hidden>
+    <h2>Grandes journées</h2>
+    <p class="desc" id="gra-desc"></p><p class="note">Batterie selon les kilomètres parcourus. Segment montant : recharge.</p>
+    <div class="carte" id="grandes"></div>
+  </section>
+  <section id="s-semaine" data-groupe="Vos habitudes" data-court="Semaine" data-dit="Quels jours vous roulez" hidden>
+    <h2>Votre semaine</h2>
+    <p class="desc" id="sem-desc"></p>
+    <div class="carte"><div class="legende" id="sem-legende"></div>
+      <svg id="g-semaine" aria-describedby="sem-desc" data-h="0" role="img" aria-label="Part des journées sans trajet, courtes et longues, selon le jour de la semaine"></svg></div>
+  </section>
+  <section id="s-heures" data-groupe="Vos habitudes" data-court="Temps de trajet" data-dit="Quand la circulation vous ralentit" hidden>
+    <h2>Temps de trajet selon l'heure</h2>
+    <p class="desc" id="heu-desc"></p>
+    <div class="carte"><svg id="g-heures" aria-describedby="heu-desc" data-h="0" role="img" aria-label="Minutes pour faire 5 km selon l'heure de départ, en semaine"></svg>
+      <p class="note" id="heu-note"></p></div>
+  </section>
+  <section id="s-km" data-groupe="Vos habitudes" data-court="Kilomètres" data-dit="Mois par mois">
+    <h2>Kilomètres par mois</h2>
+    <p class="desc" id="mois-desc"></p>
+    <div class="carte"><ul class="depart" id="km-cases"></ul>
+      <div class="legende espace"><span><i class="pave"></i>trajets connus</span><span><i class="pave vide"></i>compteur seul, sans trajet</span></div>
+      <svg id="g-mois" aria-describedby="mois-desc" data-h="0" role="img" aria-label="Kilomètres par mois"></svg></div>
+  </section>
+  <section id="s-limites" data-groupe="Informations" data-court="Limites" data-dit="Ce que ces chiffres ne disent pas">
+    <h2>Limites des données</h2>
+    <div class="carte"><h3>Cohérence des données</h3><ul class="depart" id="limites-cases" hidden></ul></div>
+    <div class="carte espace"><h3>Limites connues</h3><div id="limites"></div></div>
+  </section>
+  <section id="s-telephone" data-groupe="Informations" data-court="Données locales" data-dit="Ce qui y est gardé, et votre compte">
+    <h2>Données sur cet appareil</h2>
+        <ul class="depart" id="tel-cases"></ul>
+    <div class="carte"><h3>Maison</h3>
+      <form class="champs" id="f-maison"><label for="i-maison">Commune ou adresse<input type="search" id="i-maison" list="villes-maison" autocomplete="off" placeholder="Commune, code postal ou adresse"></label><datalist id="villes-maison"></datalist><p><button type="submit">Enregistrer</button></p></form>
+      <p class="sous" id="maison-dit" role="status"></p>
+      <h3 class="espace">Votre position</h3><p class="sous">Non enregistrée.</p>
+      <h3 class="espace">Tout supprimer</h3><p class="sous">Supprime les données locales, pas vos trajets.</p>
+      <p><button type="button" class="bouton" id="tel-effacer">Supprimer de cet appareil</button> <span class="sous" id="tel-dit" role="status"></span></p>
+      <h3 class="espace">Votre compte</h3>
+      <p><button type="button" class="bouton" id="tel-sortir">Gérer mon compte</button></p></div>
+  </section>
+  </div>
+  </main>
+
+  <div id="installer" hidden></div>
+  <footer class="sous" id="pied"></footer>
+</div>
+<main id="conduite" aria-label="Mode voiture" hidden>
+  <svg id="c-carte" aria-hidden="true"></svg>
+  <div class="c-haut"><p id="c-batterie"></p><a href="#resume" id="c-quitter">Quitter</a></div>
+  <svg id="c-barre" viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true"><rect class="cb-fond" width="100" height="3"/><rect class="cb-val" height="3"/><rect class="cb-res" width=".6" height="3"/></svg>
+  <div class="c-centre" id="c-centre"></div>
+  <div class="c-bas" id="c-boutons"></div>
+  <p class="c-pied" id="c-pied"></p>
+</main>
+<div id="bulle" role="tooltip"></div>
+</body>
+</html>

@@ -1,0 +1,92 @@
+# Suivi de voiture électrique
+
+Tableau de bord auto-hébergé pour les voitures électriques Peugeot, Citroën, DS, Opel et Vauxhall. La synchronisation est automatique, à partir du compte MyPeugeot, MyCitroën, MyDS, MyOpel ou MyVauxhall.
+
+![Accueil, consommation par longueur de trajet, vitesse de recharge](docs/apercu.png)
+
+*Voiture et trajets fictifs.*
+
+## Fonctions
+
+- **Consommation mesurée** selon la vitesse, la température et la longueur des trajets
+- **Calculateur de trajet** en France métropolitaine, hors Corse : batterie, relief, météo et bornes rapides
+- **Recharges** : durée, coût et alerte avant 80 %
+- **Historique conservé**, alors que le constructeur l'efface après 60 jours environ
+
+## Installation
+
+Prérequis : [Docker](https://docs.docker.com/get-docker/), 3 Go de disque et une machine allumée en permanence (Intel/AMD ou ARM, 64 bits).
+
+```sh
+git clone https://github.com/MaelFlaris/e208-ouvert.git
+cd e208-ouvert
+docker compose up -d --build
+```
+
+Ouvrez <http://localhost:8208> et connectez-vous avec les identifiants de votre application mobile. L'import des trajets démarre aussitôt.
+
+Démonstration sans compte :
+
+```sh
+docker compose run --rm --build --service-ports -e E208_DEMO=1 e208
+```
+
+## Accès à distance
+
+Un proxy HTTPS et un mot de passe sont nécessaires. Créez un fichier `.env` à côté de `compose.yaml`, puis relancez `docker compose up -d` :
+
+```sh
+E208_HOTES=voiture.exemple.fr
+E208_MOT_DE_PASSE=dix-caracteres-minimum
+```
+
+Exemple avec Caddy :
+
+```
+voiture.exemple.fr {
+    reverse_proxy 127.0.0.1:8208
+}
+```
+
+## Configuration
+
+Toutes les variables sont facultatives.
+
+| Variable | Rôle |
+|---|---|
+| `E208_HOTES` | Noms de domaine autorisés, séparés par des virgules |
+| `E208_MOT_DE_PASSE` | Mot de passe de la page, 10 caractères minimum |
+| `E208_PROXY_SECRET` | Remplace le mot de passe derrière un proxy authentifié |
+| `E208_VIN` | Voiture à suivre si le compte en compte plusieurs |
+| `E208_CARTES` | `0` désactive les téléchargements (bornes, météo, trafic) |
+
+Import de l'historique, factures, sauvegarde et développement : voir le [guide](docs/guide.md).
+
+## Données et sécurité
+
+- **Stockage local** : trajets, positions et accès au compte restent dans le volume Docker `donnees`.
+- **Identifiants enregistrés en clair** si « Rester connecté » est coché. Protégez la machine et ses sauvegardes.
+- **Envois limités** : identifiants vers le constructeur, alertes chiffrées vers le service de notification du navigateur. Ni trajets ni positions.
+- **Lecture seule** : aucune commande n'est envoyée à la voiture.
+
+## Limites
+
+- **Accès non officiel** : projet sans lien avec Stellantis, qui peut modifier ou fermer l'accès à tout moment.
+- **Testé avec un compte Peugeot réel**. Les autres marques n'ont été vérifiées que sur un serveur simulé.
+- **Valeurs par défaut de la e-208**, signalées comme telles, jusqu'à ce que vos mesures les remplacent.
+- **Estimations** : conservez une marge avant une borne.
+
+## Crédits
+
+- Synchronisation : [psa_car_controller](https://github.com/flobz/psa_car_controller) (GPL-3.0)
+- Routes et adresses : IGN ROUTE 500, Base Adresse Nationale
+- Bornes et communes : transport.data.gouv.fr, data.gouv.fr
+- Trafic : Bison Futé
+- Météo : Météo-France, [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
+- Relief : Copernicus DEM, © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni par l'Union européenne et l'ESA
+- Tarifs : [Bevolt](https://www.bevolt.com/fr-fr/automobile/guides-et-conseils/guide-voiture-electrique/357691-barometre-bevolt-combien-coute-le-kwh-sur-les-bornes-de-recharge-rapide-sans-abonnement-en-decembre-2026/), [Lodmi](https://lodmi.com/tarifs-recharge-publique)
+- Valeurs par défaut : [EV Database](https://ev-database.org/car/1168/Peugeot-e-208), ADAC
+
+## Licence
+
+[GPL-3.0](LICENSE)
