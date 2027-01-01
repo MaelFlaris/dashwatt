@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """
 Greffe chargée au démarrage de Python dans le collecteur (PYTHONPATH=moteur/greffe, dossier courant : DONNEES/collecte).
 

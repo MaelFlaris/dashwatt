@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """
 Connexion au compte MyPeugeot, MyCitroën, MyDS, MyOpel ou MyVauxhall. Lancé par superviseur.py avec le Python de psa_car_controller, dans DONNEES/collecte,
 le collecteur étant arrêté (deux programmes qui renouvellent le même jeton s'invalident l'un l'autre).
