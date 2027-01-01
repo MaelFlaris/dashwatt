@@ -9,6 +9,7 @@ Tableau de bord auto-hébergé pour voiture électrique Peugeot, Citroën, DS, O
 ## Fonctions
 
 - **Consommation mesurée** selon la vitesse, la température et la longueur des trajets
+- **Estimations selon votre historique** : autonomie, batterie à l'arrivée et durée de recharge, calculées à partir des trajets et recharges enregistrés
 - **Calculateur de trajet** en France métropolitaine, hors Corse : batterie, relief, météo et bornes rapides
 - **Recharges** : durée, coût et alerte avant 80 %
 - **Historique conservé**, alors que le constructeur l'efface après 60 jours environ
@@ -73,8 +74,8 @@ Import de l'historique, factures, sauvegarde et développement : voir le [guide]
 
 - **Accès non officiel** : projet sans lien avec Stellantis, qui peut modifier ou fermer l'accès à tout moment.
 - **Testé avec un compte Peugeot uniquement**. Les autres marques restent à vérifier.
-- **Valeurs par défaut de la e-208**, signalées comme telles, jusqu'à ce que vos mesures les remplacent.
-- **Estimations** : conservez une marge avant une borne.
+- **Estimations, pas des garanties** : leur précision dépend du nombre de trajets enregistrés. Conservez une marge avant une borne.
+- **Historique insuffisant** : les valeurs par défaut de la e-208 s'appliquent, signalées comme telles.
 
 ## Crédits
 

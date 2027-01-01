@@ -33,9 +33,13 @@ Une notification est envoyée 5 minutes avant 80 %, puis à 80 % si la recharge 
 | Valeur | Source |
 |---|---|
 | Modèle et batterie | Compte constructeur |
+| Autonomie, batterie à l'arrivée | Consommation des trajets enregistrés |
+| Durée de recharge | Recharges rapides enregistrées |
 | Tarif des bornes rapides | Tarif publié des réseaux utilisés, sinon 0,55 €/kWh estimé |
 | Tarif de recharge lente | Tarif réglementé de l'électricité |
 | Météo passée | Département le plus fréquenté |
+
+Tant que l'historique est insuffisant, les valeurs par défaut de la e-208 s'appliquent.
 
 Si la voiture ne partage pas sa position, le tarif estimé s'applique et le département vient des fichiers importés. Batterie et tarif se corrigent dans les réglages.
 
