@@ -89,7 +89,4 @@ Import de l'historique, factures, sauvegarde et développement : voir le [guide]
 
 ## Licence
 
-DashWatt est sous licence [MIT](LICENSE), à deux exceptions près :
-
-- **Fichiers liés à psa_car_controller**, sous [GPL-3.0](LICENSES/GPL-3.0.txt) : `moteur/connexion.py`, `moteur/greffe/sitecustomize.py`, `tests/dans_image.py`. L'image Docker inclut ce composant : sa redistribution suit la GPL-3.0.
-- **Données cartographiques** : licences de leurs sources, voir Crédits.
+[GPL-3.0](LICENSE)

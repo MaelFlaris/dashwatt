@@ -1,4 +1,3 @@
-# SPDX-License-Identifier: GPL-3.0-only
 """
 Le renouvellement du jeton, éprouvé pour de vrai : le vrai psa_car_controller, sa vraie bibliothèque OAuth et son vrai
 navigateur caché, contre un faux serveur Peugeot lancé ici. Aucun compte, aucun accès à Internet.
