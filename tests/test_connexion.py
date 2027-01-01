@@ -69,3 +69,30 @@ def test_le_detail_ne_contient_aucune_donnee(amont, monkeypatch, capsys):
     ("Headless OAuth failed: could not capture authorization code.", False)])
 def test_seul_un_vrai_refus_condamne_le_mot_de_passe(texte, refus):
     assert connexion.refuse(Exception(texte)) is refus
+
+
+def test_connexion_manuelle_datee_et_a_usage_unique(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    g = SimpleNamespace(code_verifier="v", refresh_token=None, connect_with_code=lambda code: (_ for _ in ()).throw(OSError(code)))
+    connexion.en_attente({"realm": "r"}, g, "https://idpcvs.peugeot.com/?client_id=c&state=ab%2Dc&x=1", "mymap")
+    a = json.loads((tmp_path / connexion.ATTENTE).read_text())
+    assert a["state"] == "ab-c" and abs(a["quand"] - connexion.time.time()) < 5
+    monkeypatch.setattr(connexion, "gestionnaire", lambda cfg: (g, "mymap"))
+    monkeypatch.setattr(connexion.logging, "disable", lambda *_: None)
+    monkeypatch.setattr(sys, "argv", ["connexion.py", "code"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO('{"code": "x"}'))
+    assert connexion.main() == 3 and not (tmp_path / connexion.ATTENTE).exists() and "expiré" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("vues,titulaire,code", [({"A", "B"}, True, 0), ({"C"}, True, 3), (set(), True, 3), (None, True, 3), ({"C"}, False, 0)])
+def test_un_autre_compte_ne_remplace_pas_l_acces_en_silence(monkeypatch, tmp_path, capsys, vues, titulaire, code):
+    """À la main, on peut se connecter avec n'importe quel compte : il doit contenir la voiture suivie."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "cars.json").write_text('[{"vin": "A"}]')
+    (tmp_path / "config.json").write_text('{"refresh_token": "ancien"}')
+    monkeypatch.setattr(connexion, "voitures", lambda *_: vues)
+    cfg = {"customer_id": "AP-1"}
+    qui = connexion.hashlib.sha256(b"AP-1" if titulaire else b"AP-2").hexdigest()[:16]
+    g = SimpleNamespace(refresh_token="neuf", connect_with_code=lambda _: None)
+    assert connexion.finir(cfg, g, "x", qui) == code
+    assert json.loads((tmp_path / "config.json").read_text())["refresh_token"] == ("neuf" if code == 0 else "ancien")

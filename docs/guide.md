@@ -66,6 +66,33 @@ docker compose exec dashwatt /calculs/bin/python cartes/rues.py 75 69
 
 Avec Authelia ou oauth2-proxy, définissez `DASHWATT_PROXY_SECRET` (32 caractères minimum). Le proxy doit le transmettre à chaque requête dans l'en-tête `X-DashWatt-Proxy`.
 
+Définissez aussi :
+
+- `DASHWATT_UTILISATEURS` : comptes autorisés. Obligatoire, sauf si un mot de passe est défini. Le proxy transmet le nom du compte dans l'en-tête `Remote-User` et supprime celui envoyé par le navigateur. Avec Traefik : `authResponseHeaders: [Remote-User]`.
+- `DASHWATT_CONFIRMATION` : mot de passe demandé avant une action sensible, différent de celui du proxy. Sans lui, les actions sensibles sont désactivées.
+
+Pour qu'une session volée sur le proxy ne donne pas accès aux trajets, ajoutez `DASHWATT_MOT_DE_PASSE` : la page le demande sur chaque appareil, tous les 30 jours.
+
+## Actions sensibles
+
+La connexion au compte, la déconnexion, la suppression, la restauration, l'import d'un fichier, les réglages et l'ajout d'un appareil demandent le mot de passe `DASHWATT_CONFIRMATION`, à défaut `DASHWATT_MOT_DE_PASSE`. En accès distant, elles sont désactivées si aucun des deux n'est défini. Chaque confirmation vaut pour une action, pendant 2 minutes. Après 10 erreurs, l'adresse concernée est bloquée 15 minutes.
+
+Une connexion manuelle est refusée si le compte ne contient pas la voiture suivie : les trajets de deux comptes ne se mélangent pas.
+
+Une alerte appartient au compte qui l'a activée. Chaque appareil gère son propre abonnement ; agir sur les autres demande une confirmation. Un compte retiré de `DASHWATT_UTILISATEURS` ne reçoit plus d'alerte.
+
+Les actions sont consignées dans `/donnees/actions.log` : date, compte, action, résultat. La lecture des données y figure une fois par heure et par adresse.
+
+## Corbeille
+
+Les données supprimées et les fichiers remplacés restent 7 jours dans `/donnees/corbeille`. Après une suppression complète, les réglages proposent la restauration. L'accès au compte n'est jamais conservé.
+
+Suppression immédiate :
+
+```sh
+docker compose exec dashwatt rm -r /donnees/corbeille
+```
+
 ## Sauvegarde
 
 ```sh

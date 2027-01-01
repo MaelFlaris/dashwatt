@@ -33,6 +33,7 @@ TRAJETS = 137
 class Peugeot:
     """L'état du faux serveur."""
     actifs, acces, codes, panne, demandes, connexions, statuts, lenteur, refus, presentes = set(), None, {}, False, [], 0, 0, 0, False, 0
+    vin = VIN
     verrou = threading.Lock()
 
     @classmethod
@@ -134,7 +135,7 @@ class Serveur(BaseHTTPRequestHandler):
         fin = u.path.removeprefix("/api/user/vehicles")
         if fin == "":
             return self.rendre(200, {"_embedded": {"vehicles": [
-                {"vin": VIN, "id": "voiture1", "brand": "PEUGEOT", "label": "e-208"},
+                {"vin": Peugeot.vin, "id": "voiture1", "brand": "PEUGEOT", "label": "e-208"},
                 {"vin": "VR3TESTTESTTEST02", "id": "voiture2", "brand": "PEUGEOT", "label": "e-2008"}]}})
         if fin == "/voiture1/status":
             Peugeot.statuts += 1
@@ -151,15 +152,15 @@ import json, runpy, sys
 from psa_car_controller.psa import constants as c
 c.realm_info["clientsB2CPeugeot"]["oauth_url"] = "{base}/token"
 c.AUTHORIZE_SERVICE["clientsB2CPeugeot"] = "{base}/authorize"
-"""
-COLLECTEUR = COMMUN + """
-import sitecustomize
-sitecustomize.API, sitecustomize.JEUNE = "{base}/api", 15
 from psa_car_controller.psa.connected_car_api import configuration as k
 def __init__(self, avant=k.Configuration.__init__):
     avant(self)
     self.host = "{base}/api"
 k.Configuration.__init__ = __init__
+"""
+COLLECTEUR = COMMUN + """
+import sitecustomize
+sitecustomize.API, sitecustomize.JEUNE = "{base}/api", 15
 from psa_car_controller.__main__ import main
 main()
 """
@@ -274,8 +275,23 @@ def main():
         q = {k: v[0] for k, v in parse_qs(urlparse(attente["url"]).query).items()}
         code = str(uuid.uuid4())
         Peugeot.codes[code] = q["code_challenge"]
+        dire(s.attente() == {"url": attente["url"], "state": q["state"]} and len(q["state"]) >= 20, "connexion manuelle : réponse attendue connue (state)")
         s.finir_a_la_main(code)
         dire(s.memo["etat"] == "ok" and not superviseur.ATTENTE.exists() and Peugeot.connexions == 3, "connexion finie à la main avec un code")
+
+        avant, suivie = garde(), Peugeot.vin               # la même chose, mais avec un compte qui contient une autre voiture
+        Peugeot.vin = "VR3TESTTESTTEST99"
+        s.collecteur.arreter()
+        s.preparer_a_la_main()
+        q = {k: v[0] for k, v in parse_qs(urlparse(s.attente()["url"]).query).items()}
+        code = str(uuid.uuid4())
+        Peugeot.codes[code] = q["code_challenge"]
+        actifs = set(Peugeot.actifs)
+        dit = s.lancer_connexion("code", {"code": code, "titulaire": chemins.TITULAIRE.read_text()})
+        Peugeot.vin, Peugeot.actifs = suivie, actifs
+        dire(dit[0] == 3 and "voiture suivie" in dit[1] and garde() == avant and not s.attente(), "connexion manuelle avec un autre compte : refusée, accès conservé")
+        s.veiller(force=True)
+        dire(s.memo["etat"] == "ok", "et le suivi reprend avec l'accès conservé")
 
         dire(len(s.cle_alertes() or "") == 87 and s.pousser("envoyer", {"cle": json.loads(chemins.ALERTES.read_text())["cle"], "message": {}, "abonnements": [
             {"endpoint": base + "/push", "p256dh": s.cle_alertes(), "auth": "A" * 22}]})["codes"] == [201], "notification chiffrée et envoyée avec le Python du collecteur")

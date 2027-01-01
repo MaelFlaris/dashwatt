@@ -8,7 +8,7 @@ Le chef d'orchestre : un seul programme à lancer. Bibliothèque standard seulem
   - les calculs et les cartes, à leur rythme ;
   - le serveur de la page (serveur.py).
 
-Variables : DASHWATT_DONNEES, DASHWATT_PORT, DASHWATT_MOT_DE_PASSE, DASHWATT_HOTES, DASHWATT_CARTES (voir README), DASHWATT_DEMO=1 pour un essai sans compte.
+Variables : DASHWATT_DONNEES, DASHWATT_PORT, DASHWATT_MOT_DE_PASSE, DASHWATT_CONFIRMATION, DASHWATT_HOTES, DASHWATT_CARTES (voir README), DASHWATT_DEMO=1 pour un essai sans compte.
 """
 import gzip
 import hashlib
@@ -32,6 +32,7 @@ for d in ("analyse", "moteur"):
     sys.path.insert(0, str(RACINE / d))
 import alerte                               # noqa: E402
 import chemins                              # noqa: E402
+import corbeille                            # noqa: E402
 import jeton                                # noqa: E402
 import serveur                              # noqa: E402
 
@@ -40,6 +41,7 @@ PYTHON_PSA = os.environ.get("DASHWATT_PYTHON_PSA", "python3")
 CONFIG, ATTENTE = chemins.COLLECTE / "config.json", chemins.COLLECTE / "connexion-en-attente.json"
 BATTEMENT = chemins.COLLECTE / "battement"
 A_GARDER = "compte-en-attente.json"         # à côté du compte : les identifiants d'une connexion à finir à la main
+ATTENTE_MAX = 600                           # secondes pour finir une connexion à la main
 
 
 def maintenant():
@@ -48,6 +50,11 @@ def maintenant():
 
 def dire(*mots):
     print(f"{datetime.now():%Y-%m-%d %H:%M:%S}", *mots, flush=True)
+
+
+def sans_secrets(*aussi):
+    """L'environnement des programmes lancés ici : ils n'ont pas à connaître les mots de passe de la page."""
+    return {k: v for k, v in os.environ.items() if k not in ("DASHWATT_MOT_DE_PASSE", "DASHWATT_PROXY_SECRET", "DASHWATT_CONFIRMATION", *aussi)}
 
 
 class Collecteur:
@@ -62,7 +69,7 @@ class Collecteur:
     def demarrer(self):
         self.arreter()
         self.verdict, self.quand, self.debut = None, None, maintenant()
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("DASHWATT_MOT", "DASHWATT_PROXY"))}
+        env = sans_secrets()
         env.update(PYTHONPATH=str(RACINE / "moteur" / "greffe"), DASHWATT_COLLECTE=str(chemins.COLLECTE), PYTHONUNBUFFERED="1")
         # --remote-disable : lecture seule. Ni commande à distance, ni code SMS, ni verrouillage de la voiture.
         self.p = subprocess.Popen([PSACC, "-r", "-R", "1", "--remote-disable", "-l", "127.0.0.1", "-p", "5000"],
@@ -133,7 +140,7 @@ class Superviseur:
         try:
             r = subprocess.run([PYTHON_PSA, str(RACINE / "moteur" / "connexion.py"), action], cwd=chemins.COLLECTE,
                                input=json.dumps(entree or {}), capture_output=True, text=True, timeout=delai,
-                               env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "DASHWATT_MOT_DE_PASSE", "DASHWATT_PROXY_SECRET")})
+                               env=sans_secrets("PYTHONPATH"))
             dit = json.loads(r.stdout.strip().splitlines()[-1])
             dire(f"connexion ({action}) : code {r.returncode}", dit.get("detail") or "")
             return r.returncode, dit["message"]
@@ -175,13 +182,31 @@ class Superviseur:
             chemins.COMPTE.unlink(missing_ok=True)
         chemins.COMPTE.with_name(A_GARDER).unlink(missing_ok=True)
 
+    def attente(self):
+        """{url, state} de la connexion à finir à la main, ou None s'il n'y en a pas ou si son délai est passé."""
+        try:
+            x = json.loads(ATTENTE.read_text(encoding="utf-8"))
+            return {"url": x["url"], "state": x["state"]} if 0 <= time.time() - x["quand"] < ATTENTE_MAX else None
+        except (OSError, ValueError, LookupError, TypeError):
+            return None
+
+    def ranger_attente(self):
+        """Une connexion abandonnée ne reste pas : son fichier contient de quoi la finir, et parfois le mot de passe."""
+        if self.attente():
+            return
+        ATTENTE.unlink(missing_ok=True)
+        chemins.COMPTE.with_name(A_GARDER).unlink(missing_ok=True)
+        if self.en_cours and self.en_cours["code"] == 4:
+            self.en_cours = {"code": 3, "message": "Délai dépassé. Recommencez la connexion."}
+
     def finir_a_la_main(self, code):
         with self.verrou:
             self.collecteur.arreter()
-            code, message = self.lancer_connexion("code", {"code": code})
+            code, message = self.lancer_connexion("code", {"code": code, "titulaire": chemins.TITULAIRE.read_text(encoding="utf-8").strip() if chemins.TITULAIRE.exists() else None})
             attente = chemins.COMPTE.with_name(A_GARDER)
             if code == 0 and attente.exists():
                 self.retenir(json.loads(attente.read_text(encoding="utf-8")))
+            attente.unlink(missing_ok=True)
             self._apres(code, message)
 
     def preparer_a_la_main(self):
@@ -220,17 +245,41 @@ class Superviseur:
         self.reveil.set()                    # la page le dit aussitôt
 
     def effacer(self):
-        """Se déconnecter et tout effacer : compte, trajets, relevés, factures, réglages, comptes précédents. Rien ne permet d'y revenir."""
+        """Se déconnecter et tout supprimer. Les accès au compte disparaissent aussitôt ; trajets, relevés, factures et réglages restent sept jours à la corbeille."""
         with self.verrou:
             self.collecteur.arreter()
             with self.travail, self.instant:
                 with self.appareils:
                     chemins.ALERTES.unlink(missing_ok=True)
-                for f in (*personnels(), chemins.COMPTE, chemins.COMPTE.with_name(A_GARDER), chemins.TITULAIRE, chemins.REGLAGES, chemins.METEO, chemins.ANCIENS):
-                    shutil.rmtree(f) if f.is_dir() else f.unlink(missing_ok=True)
+                for f in (chemins.COMPTE, chemins.COMPTE.with_name(A_GARDER), CONFIG, ATTENTE, *chemins.COLLECTE.glob(".config-*")):
+                    f.unlink(missing_ok=True)
+                corbeille.mettre([*personnels(), chemins.TITULAIRE, chemins.REGLAGES, chemins.METEO, chemins.ANCIENS], "tout")
                 self.memo, self.en_cours = {}, None
                 self.publier("vierge")
-            dire("compte et données effacés")
+            dire("compte effacé, données à la corbeille")
+
+    def restaurable(self):
+        """Jusqu'à quand la dernière suppression peut être annulée, ou None. Seulement sur une page vide : rien ne se mélange."""
+        x = None if CONFIG.exists() or chemins.HISTORIQUE.exists() else corbeille.derniere()
+        return x and x[0].isoformat(timespec="seconds")
+
+    def restaurer(self):
+        """Vrai si les données supprimées sont revenues. Le compte, lui, est à reconnecter."""
+        with self.verrou, self.travail, self.instant:
+            if not self.restaurable():
+                return False
+            corbeille.remettre(corbeille.derniere()[1])
+            self.noter(archives=len(archive(chemins.HISTORIQUE)))
+        dire("données restaurées depuis la corbeille")
+        self.reveil.set()
+        return True
+
+    def remplacer(self, chemin, texte):
+        """Un fichier importé prend la place du précédent, qui va à la corbeille."""
+        with self.travail:
+            corbeille.mettre([chemin], "fichier")
+            chemins.ecrire(chemin, texte)
+        self.reveil.set()
 
     def publier(self, etat, message=None, renouvele=None):
         if etat != self.memo.get("etat"):
@@ -242,6 +291,7 @@ class Superviseur:
     def veiller(self, force=False):
         """Un tour de garde. Le cœur du renouvellement automatique : regarder, décider, agir, vérifier."""
         with self.verrou:
+            self.ranger_attente()
             if not CONFIG.exists():
                 return self.publier("vierge")
             if self.collecteur.p is None:                          # au démarrage de l'ordinateur
@@ -302,7 +352,7 @@ class Superviseur:
         return True
 
     def calcul(self, programme, *args, delai=600):
-        env = {k: v for k, v in os.environ.items() if k not in ("DASHWATT_MOT_DE_PASSE", "DASHWATT_PROXY_SECRET")}
+        env = sans_secrets()
         env["PYTHONPATH"] = os.pathsep.join(str(RACINE / d) for d in ("analyse", "calcul", "cartes"))
         try:
             r = subprocess.run([sys.executable, str(RACINE / programme), *args], env=env, timeout=delai, text=True,
@@ -347,13 +397,13 @@ class Superviseur:
         """pousser.py, avec le Python de psa_car_controller. None s'il échoue."""
         try:
             r = subprocess.run([PYTHON_PSA, str(RACINE / "moteur" / "pousser.py"), action], cwd=chemins.COLLECTE, input=json.dumps(entree or {}), capture_output=True,
-                               text=True, timeout=150, env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "DASHWATT_MOT_DE_PASSE", "DASHWATT_PROXY_SECRET")})
+                               text=True, timeout=150, env=sans_secrets("PYTHONPATH"))
             return json.loads(r.stdout)
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
 
     def cle_alertes(self):
-        """La clé publique à donner aux navigateurs, créée à la première demande. None si c'est impossible."""
+        """La clé publique à donner aux navigateurs, créée dès qu'un compte est relié. None si c'est impossible."""
         with self.appareils:
             x = alerte.lire()
             if not x.get("publique"):
@@ -370,10 +420,10 @@ class Superviseur:
             return x
 
     def notifier(self, titre, texte, seulement=None):
-        """Combien d'appareils ont accepté. Ceux qui n'existent plus (404, 410) sont oubliés."""
+        """Combien d'appareils ont accepté. Ceux qui n'existent plus (404, 410) sont oubliés. seulement : des empreintes, ou None pour tous."""
         with self.appareils:
             x = alerte.lire()
-        L = [a for a in x.get("abonnements", []) if seulement in (None, alerte.empreinte(a["endpoint"]))]
+        L = [a for a in alerte.valables(x) if seulement is None or alerte.empreinte(a["endpoint"]) in seulement]
         if not L:
             return 0
         codes = (self.pousser("envoyer", {"cle": x["cle"], "abonnements": L, "message": {"titre": titre, "texte": texte}}) or {}).get("codes", [])
@@ -383,10 +433,17 @@ class Superviseur:
         dire("notification :", ", ".join(str(c) for c in codes) or "échec de l'envoi")
         return sum(200 <= c < 300 for c in codes)
 
+    def ajouter_appareil(self, abonnement, qui):
+        """Les appareils déjà abonnés sont prévenus : personne ne s'ajoute en silence. alerte.Complet s'il n'y a plus de place."""
+        neuf = alerte.empreinte(abonnement["endpoint"])
+        L = {alerte.empreinte(a["endpoint"]) for a in alerte.a(self.changer_alertes(alerte.ajouter, abonnement, qui), qui)}
+        if L - {neuf}:
+            threading.Thread(target=self.notifier, args=("Alerte de recharge", "Nouvel appareil ajouté.", L - {neuf}), daemon=True).start()
+
     def surveiller_recharge(self, t=None):
         with self.appareils:
             x = alerte.lire()
-        if not x.get("abonnements") or not chemins.RELEVES.exists():
+        if not alerte.valables(x) or not chemins.RELEVES.exists():
             return
         memo, annonce = alerte.decider(alerte.derniers(chemins.RELEVES), x.get("recharge", {}), t or maintenant())
         if annonce:
@@ -398,8 +455,12 @@ class Superviseur:
             self.changer_alertes(lambda y: {**y, "recharge": memo} if y.get("abonnements") else y)
 
     def boucle_alerte(self):
+        essai = -3600
         while not self.fin.wait(20):
             try:
+                if CONFIG.exists() and time.monotonic() - essai > 600 and not alerte.lire().get("publique"):
+                    essai = time.monotonic()
+                    self.cle_alertes()
                 self.surveiller_recharge()
             except Exception as e:                                # noqa: BLE001
                 dire("alerte :", type(e).__name__, e)
@@ -418,6 +479,7 @@ class Superviseur:
         while not self.fin.is_set():
             try:
                 self.veiller()
+                corbeille.vider()
             except Exception as e:                                # noqa: BLE001
                 dire("veille :", type(e).__name__, e)
             self.fin.wait(60)
@@ -467,6 +529,8 @@ def main():
         boucles = [s.boucle_calculs, s.boucle_etat, s.boucle_cartes]
     else:
         boucles = [s.boucle_jeton, s.boucle_calculs, s.boucle_etat, s.boucle_alerte, s.boucle_cartes]
+    if alerte.lire().get("abonnements"):
+        s.changer_alertes(alerte.attribuer)
     web = serveur.creer(s, DEMO)
     for b in boucles:
         threading.Thread(target=b, daemon=True, name=b.__name__).start()

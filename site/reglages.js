@@ -2,12 +2,16 @@
 const $ = s => document.querySelector(s);
 let E = null, saisie = false, provisoire = null, lu = 0;
 
-async function envoyer(chemin, corps = {}, brut = false) {
-  const r = await fetch(`api/${chemin}`, {method: 'POST', headers: {'X-DashWatt': '1', 'Content-Type': brut ? 'text/csv' : 'application/json'}, body: brut ? corps : JSON.stringify(corps)});
+async function envoyer(chemin, corps = {}, brut = false, accord = null) {
+  const r = await fetch(`api/${chemin}${await moi()}`, {method: 'POST', headers: {'X-DashWatt': '1', ...(accord && {'X-DashWatt-Accord': accord}), 'Content-Type': brut ? 'text/csv' : 'application/json'}, body: brut ? corps : JSON.stringify(corps)});
   const x = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(x.erreur || 'Le serveur ne répond pas.');
   return x;
 }
+// Les actions sensibles redemandent un mot de passe, échangé contre une autorisation qui ne sert qu'une fois.
+let repondre = null;
+const confirmer = () => !E.confirmer ? null : new Promise((oui, non) => { repondre = {oui, non}; $('#i-confirmer').value = ''; $('#dit-confirmer').textContent = ''; $('#d-confirmer').showModal(); });
+const sensible = async (chemin, corps, brut) => envoyer(chemin, corps, brut, await confirmer());
 // Un formulaire : bouton bloqué pendant l'envoi, erreur dite juste en dessous.
 async function agir(bouton, dit, f) {
   $(dit).textContent = ''; if (bouton) bouton.disabled = true;
@@ -41,7 +45,8 @@ function montrer(x) {
     ['Session renouvelée', J.renouvele ? depuis(J.renouvele) : '—', ''],
     ['Reconnexion', x.automatique ? 'Automatique' : 'Manuelle', x.automatique ? 'identifiants enregistrés' : 'identifiants non enregistrés'],
     ['Trajets enregistrés', nb(x.trajets || 0), '']].slice(0, x.demo ? 1 : 4));
-  $('#suite').textContent = x.demo ? 'Démonstration : voiture et trajets fictifs.' : C ? C.message
+  $('#suite').textContent = x.demo ? 'Démonstration : voiture et trajets fictifs.' : C ? (C.code === 4 && !main ? 'Connexion à terminer sur l\'appareil qui l\'a commencée.' : C.message)
+      : nu && x.restaurable ? `Données supprimées, restaurables jusqu'au ${new Date(x.restaurable).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'})}.`
     : nu ? 'Importe vos 60 derniers jours de trajets.'
       : !x.relie ? `Déconnecté. ${pluriel(x.trajets, 'trajet')} enregistré${x.trajets > 1 ? 's' : ''}.`
         : x.dort ? `Aucun trajet depuis 60 jours${x.dort.niveau != null ? ` (batterie à ${x.dort.niveau} %, ${nb(x.dort.compteur)} km au compteur)` : ''}. Le suivi commencera au prochain trajet.` : !x.page ? 'Import des trajets en cours.' : '';
@@ -50,6 +55,7 @@ function montrer(x) {
   $('#f-code').hidden = !main; if (main) { $('#lien').href = x.a_la_main; $('#scheme').textContent = {peugeot: 'mymap', citroen: 'mymacsdk', driveds: 'mymdssdk', opel: 'mymopsdk', vauxhall: 'mymvxsdk'}[(x.a_la_main.match(/idpcvs\.(\w+)\./) || [])[1]] + '://'; }
   const calme = !x.demo && !tourne;
   $('#sortir').hidden = !calme || !x.relie; $('#purger').hidden = !calme || x.relie || !x.trajets; $('#verrouiller').hidden = !x.verrou;
+  $('#restaurer').hidden = !calme || !x.restaurable;
   $('#changer').hidden = !calme || !x.relie || saisie; $('#manuel').hidden = !calme || !x.relie || main || etat === 'ok';
   if (premier) { const r = x.reglages; $('#i-batterie').value = r.batterie; $('#i-kwh').value = r.kwh ?? ''; $('#i-prix').value = r.prix_borne ?? ''; batterie(); }
   $('#i-batterie').options[0].textContent = x.voiture.kwh ? `Automatique (${x.voiture.kwh} kWh, selon votre compte)` : 'Automatique';
@@ -80,36 +86,43 @@ const PUSH = 'serviceWorker' in navigator && 'PushManager' in window && 'Notific
 const abonnement = async () => PUSH ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null;
 const empreinte = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(o => o.toString(16).padStart(2, '0')).join('').slice(0, 16);
 const b64 = o => btoa(String.fromCharCode(...new Uint8Array(o))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-let ici = null;
-async function alertes() {
-  const a = await abonnement().catch(() => null); ici = a && await empreinte(a.endpoint);
-  const oui = !!ici && E.alertes.appareils.includes(ici) && Notification.permission === 'granted', bloque = PUSH && Notification.permission === 'denied', n = E.alertes.appareils.length - oui;
+// Le serveur répond pour cet appareil seulement : il ne donne ni la liste des autres, ni la clé.
+const moi = async () => { const a = await abonnement().catch(() => null); return a ? `?appareil=${await empreinte(a.endpoint)}` : ''; };
+function alertes() {
+  const oui = E.alertes.ici && PUSH && Notification.permission === 'granted', bloque = PUSH && Notification.permission === 'denied', n = E.alertes.nombre - E.alertes.ici;
   const iphone = !PUSH && /iPhone|iPad/.test(navigator.userAgent);
   cases($('#alerte-etat'), [['Cet appareil', oui ? 'Activée' : !PUSH ? 'Indisponible' : bloque ? 'Bloquée' : 'Désactivée', iphone ? 'ajoutez la page à l\'écran d\'accueil' : !PUSH ? 'navigateur non pris en charge' : bloque ? 'notifications à autoriser dans le navigateur' : ''],
     ...(n > 0 ? [['Autres appareils', nb(n), '']] : [])]);
-  $('#al-activer').hidden = !PUSH || oui || bloque; $('#al-essai').hidden = $('#al-retirer').hidden = !oui;
+  $('#al-activer').hidden = !PUSH || oui || bloque; $('#al-essai').hidden = $('#al-retirer').hidden = !oui; $('#al-seul').hidden = n < 1;
 }
 $('#al-activer').onclick = e => agir(e.target, '#dit-alertes', async () => {
-  if (await Notification.requestPermission() !== 'granted') { await alertes(); throw new Error('Notifications non autorisées.'); }
+  if (await Notification.requestPermission() !== 'granted') { alertes(); throw new Error('Notifications non autorisées.'); }
+  const accord = await confirmer(), {cle} = await envoyer('alerte', {action: 'preparer'}, false, accord);
   $('#dit-alertes').textContent = 'Activation en cours.';
-  const {alertes: {cle}} = await envoyer('alerte', {action: 'preparer'});
   await navigator.serviceWorker.register('sw.js'); const {pushManager: p} = await navigator.serviceWorker.ready;
   let a = await p.getSubscription(); if (a && b64(a.options.applicationServerKey) !== cle) { await a.unsubscribe(); a = null; }      // clé d'un ancien compte
   try { a ||= await p.subscribe({userVisibleOnly: true, applicationServerKey: cle}); } catch { throw new Error('Ce navigateur refuse les notifications.'); }
-  const x = await envoyer('alerte', {action: 'activer', abonnement: a.toJSON()}); $('#dit-alertes').textContent = ''; return x; });
-$('#al-essai').onclick = e => agir(e.target, '#dit-alertes', async () => { const x = await envoyer('alerte', {action: 'essayer', appareil: ici}); $('#dit-alertes').textContent = 'Notification envoyée.'; return x; });
-$('#al-retirer').onclick = e => agir(e.target, '#dit-alertes', async () => { const x = await envoyer('alerte', {action: 'retirer', appareil: ici}); await (await abonnement())?.unsubscribe(); return x; });
+  const x = await envoyer('alerte', {action: 'activer', abonnement: a.toJSON()}, false, accord); $('#dit-alertes').textContent = ''; return x; });
+$('#al-essai').onclick = e => agir(e.target, '#dit-alertes', async () => { const x = await envoyer('alerte', {action: 'essayer', adresse: (await abonnement())?.endpoint}); $('#dit-alertes').textContent = 'Notification envoyée.'; return x; });
+$('#al-retirer').onclick = e => agir(e.target, '#dit-alertes', async () => { const a = await abonnement(); try { return await envoyer('alerte', {action: 'retirer', adresse: a?.endpoint}); } finally { await a?.unsubscribe(); } });
+$('#al-seul').onclick = e => agir(e.target, '#dit-alertes', async () => sensible('alerte', {action: 'seul', adresse: (await abonnement())?.endpoint}));
 
-$('#f-entrer').onsubmit = e => { e.preventDefault(); agir(e.submitter, '#dit-entrer', async () => { await envoyer('entrer', {mot: $('#i-mot').value}); $('#i-mot').value = ''; await relire(); }); };
+$('#f-confirmer').onsubmit = e => { e.preventDefault(); agir(e.submitter, '#dit-confirmer', async () => {
+  const {accord} = await envoyer('confirmer', {mot: $('#i-confirmer').value}), r = repondre; repondre = null; $('#d-confirmer').close(); r?.oui(accord); }); };
+$('#c-annuler').onclick = () => $('#d-confirmer').close();
+$('#d-confirmer').onclose = () => { $('#i-confirmer').value = ''; repondre?.non(new Error('')); repondre = null; };
+
+$('#f-entrer').onsubmit = e => { e.preventDefault(); agir(e.submitter, '#dit-entrer', async () => { await envoyer('entrer', {mot: $('#i-mot').value}); $('#i-mot').value = ''; await relire(); if (location.search === '?mesures' && E?.page) location.replace('./'); }); };
 $('#f-compte').onsubmit = e => { e.preventDefault(); agir(e.submitter, '#dit-compte', async () => {
-  const x = await envoyer('connexion', {marque: $('[name=marque]:checked').value, pays: $('#i-pays').value, email: $('#i-email').value, mot_de_passe: $('#i-passe').value, garder: $('#i-garder').checked});
+  const x = await sensible('connexion', {marque: $('[name=marque]:checked').value, pays: $('#i-pays').value, email: $('#i-email').value, mot_de_passe: $('#i-passe').value, garder: $('#i-garder').checked});
   $('#i-passe').value = ''; saisie = false; return x; }); };
 $('#f-code').onsubmit = e => { e.preventDefault(); agir(e.submitter, '#dit-compte', async () => { const x = await envoyer('code', {code: $('#i-code').value}); $('#i-code').value = ''; return x; }); };
 $('#f-voiture').onsubmit = e => { e.preventDefault(); agir(e.submitter, '#dit-voiture', async () => {
-  const x = await envoyer('reglages', {batterie: $('#i-batterie').value, kwh: $('#i-kwh').value, prix_borne: $('#i-prix').value});
+  const x = await sensible('reglages', {batterie: $('#i-batterie').value, kwh: $('#i-kwh').value, prix_borne: $('#i-prix').value});
   $('#i-prix').value = x.reglages.prix_borne ?? ''; $('#d-corriger').open = false; $('#dit-voiture').textContent = 'Enregistré, recalcul en cours.'; return x; }); };
 $('#changer').onclick = () => { saisie = true; montrer(E); $('#i-email').focus(); };
-$('#manuel').onclick = e => agir(e.target, '#dit-compte', () => envoyer('manuel'));
+$('#manuel').onclick = e => agir(e.target, '#dit-compte', () => sensible('manuel'));
+$('#restaurer').onclick = e => agir(e.target, '#dit-compte', () => sensible('restaurer'));
 $('#i-batterie').onchange = batterie;
 // La copie gardée par ce navigateur pour les zones sans réseau ; avec `tout`, aussi la maison et les prix notés ici.
 async function oublierIci(tout) {
@@ -121,12 +134,12 @@ const D = $('#d-sortir');
 function demander() {
   const n = E.trajets || 0;
   $('#d-titre').textContent = E.relie ? 'Se déconnecter' : 'Supprimer les trajets';
-  $('#d-dit').textContent = E.relie ? `Conserver vos ${pluriel(n, 'trajet')} ? La suppression est définitive.` : `${pluriel(n, 'trajet')}, relevés, factures et réglages seront supprimés définitivement.`;
+  $('#d-dit').textContent = E.relie ? `Conserver vos ${pluriel(n, 'trajet')} ? Après suppression, restauration possible pendant 7 jours.` : `${pluriel(n, 'trajet')}, relevés, factures et réglages seront supprimés. Restauration possible pendant 7 jours.`;
   $('#d-garder').hidden = !E.relie; D.showModal();
 }
 $('#sortir').onclick = $('#purger').onclick = demander;
 $('#d-annuler').onclick = () => D.close();
-const quitter = (chemin, corps, tout) => e => agir(e.target, '#dit-compte', async () => { D.close(); const x = await envoyer(chemin, corps); await oublierIci(tout); saisie = false; provisoire = null; if (tout) E = null; return x; });
+const quitter = (chemin, corps, tout) => e => agir(e.target, '#dit-compte', async () => { D.close(); const x = await sensible(chemin, corps); await oublierIci(tout); saisie = false; provisoire = null; if (tout) E = null; return x; });
 $('#d-garder').onclick = quitter('delier', {}, false);
 $('#d-effacer').onclick = quitter('effacer', {tout: true}, true);
 $('#verrouiller').onclick = async () => { await oublierIci(false); await envoyer('sortir').catch(() => {}); location.reload(); };
@@ -137,11 +150,11 @@ $('#verrouiller').onclick = async () => { await oublierIci(false); await envoyer
   $('#i-pays').append(...L.map(([c, n]) => new Option(n, c))); const nommer = () => { $('#o-pays').textContent = noms.of($('#i-pays').value); };
   $('#i-pays').value = L.some(x => x[0] === ici) ? ici : 'FR'; nommer(); $('#i-pays').onchange = nommer;
   $('.marques').onchange = e => { if (e.target.value === 'vauxhall') { $('#i-pays').value = 'GB'; nommer(); } }; }
-for (const [id, quoi] of [['#i-export', 'export'], ['#i-factures', 'factures']]) $(id).onchange = e => { const f = e.target.files[0]; if (f) agir(null, '#dit-fichiers', async () => { const x = await envoyer(quoi, await f.text(), true); $('#dit-fichiers').textContent = 'Fichier importé, recalcul en cours.'; return x; }); };
+for (const [id, quoi] of [['#i-export', 'export'], ['#i-factures', 'factures']]) $(id).onchange = e => { const f = e.target.files[0]; if (f) agir(null, '#dit-fichiers', async () => { e.target.value = ''; const x = await sensible(quoi, await f.text(), true); $('#dit-fichiers').textContent = 'Fichier importé, recalcul en cours.'; return x; }); };
 
 async function relire() {
   const avant = E && E.page;
-  try { const r = await fetch('api/etat', {cache: 'no-store'}); montrer(await r.json()); } catch { if (E) $('#suite').textContent = 'Le serveur ne répond pas.'; return; }
+  try { const r = await fetch(`api/etat${await moi()}`, {cache: 'no-store'}); montrer(await r.json()); } catch { if (E) $('#suite').textContent = 'Le serveur ne répond pas.'; return; }
   if (avant === false && E.page) location.href = './';                  // les premiers trajets sont arrivés
 }
 relire(); setInterval(() => { if (!document.hidden) relire(); }, 4000);

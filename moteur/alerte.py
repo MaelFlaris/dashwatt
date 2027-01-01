@@ -131,10 +131,38 @@ def controler(x):
     return {"endpoint": adresse, "p256dh": p, "auth": a}
 
 
-def ajouter(x, abonnement):
-    """Le plus ancien cède sa place au-delà de dix appareils."""
+def permis(qui):
+    """Le compte du proxy a-t-il encore accès à la page ? Sans DASHWATT_UTILISATEURS, il n'y a qu'un propriétaire, sans nom."""
+    noms = {u.strip() for u in os.environ.get("DASHWATT_UTILISATEURS", "").split(",") if u.strip()}
+    return not noms or qui in noms
+
+
+def a(x, qui):
+    """Les abonnements de ce compte."""
+    return [b for b in x.get("abonnements", []) if b.get("qui", "") == qui]
+
+
+def valables(x):
+    """Ceux à prévenir : un compte retiré de la liste ne reçoit plus rien, même si son appareil est toujours abonné."""
+    return [b for b in x.get("abonnements", []) if permis(b.get("qui", ""))]
+
+
+def attribuer(x):
+    """Les appareils abonnés avant qu'on note leur compte reviennent au propriétaire, s'il n'y en a qu'un."""
+    noms = [u.strip() for u in os.environ.get("DASHWATT_UTILISATEURS", "").split(",") if u.strip()]
+    return {**x, "abonnements": [{"qui": noms[0], **b} if len(noms) == 1 else b for b in x["abonnements"]]} if x.get("abonnements") else x
+
+
+class Complet(Exception):
+    pass
+
+
+def ajouter(x, abonnement, qui=""):
+    """Au nom du compte qui l'a confirmé. Jamais à la place d'un autre : au-delà de dix appareils, il faut d'abord en retirer."""
     autres = [a for a in x.get("abonnements", []) if a["endpoint"] != abonnement["endpoint"]]
-    return {**x, "abonnements": [*autres, abonnement][-APPAREILS:]}
+    if len(autres) >= APPAREILS:
+        raise Complet
+    return {**x, "abonnements": [*autres, {**abonnement, "qui": qui}]}
 
 
 def retirer(x, empreintes):

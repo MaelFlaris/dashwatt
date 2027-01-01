@@ -99,10 +99,13 @@ def test_abonnements():
         with pytest.raises(ValueError):
             alerte.controler(mauvais)
     x = {"cle": "k"}
-    for n in [*range(12), 11]:
+    for n in [*range(10), 9]:
         x = alerte.ajouter(x, ab(n))
-    assert len(x["abonnements"]) == 10 and x["cle"] == "k" and x["abonnements"][-1]["endpoint"].endswith("/11")
-    assert len(alerte.retirer(x, {alerte.empreinte("https://fcm.googleapis.com/11")})["abonnements"]) == 9
+    with pytest.raises(alerte.Complet):                                       # jamais à la place d'un appareil déjà abonné
+        alerte.ajouter(x, ab(10))
+    assert len(x["abonnements"]) == 10 and x["cle"] == "k" and x["abonnements"][-1]["endpoint"].endswith("/9")
+    neuf = {alerte.empreinte("https://fcm.googleapis.com/9")}
+    assert len(alerte.retirer(x, neuf)["abonnements"]) == 9 and alerte.ajouter({}, ab(1), "moi")["abonnements"][0]["qui"] == "moi"
 
 
 @pytest.fixture
@@ -141,6 +144,35 @@ def test_superviseur(sup):
     assert s.notifier("x", "y") == 0 and alerte.lire()["abonnements"] == []    # l'appareil n'existe plus
     s.effacer()
     assert not chemins.ALERTES.exists()
+
+
+def test_les_autres_appareils_sont_prevenus_d_un_ajout(sup, monkeypatch):
+    s, _ = sup
+    dits = []
+    monkeypatch.setattr(superviseur.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda _: dits.append((target.__name__, *args[1:]))})())
+    L = [{"endpoint": f"https://fcm.googleapis.com/{n}", "p256dh": CLE, "auth": AUTH} for n in (1, 2)]
+    s.ajouter_appareil(L[0], "")
+    s.changer_alertes(alerte.ajouter, {**L[0], "endpoint": "https://fcm.googleapis.com/9"}, "un autre compte")
+    assert dits == []
+    s.ajouter_appareil(L[1], "")
+    s.ajouter_appareil(L[1], "")
+    assert dits == [("notifier", "Nouvel appareil ajouté.", {alerte.empreinte(L[0]["endpoint"])})] * 2
+
+
+def test_un_compte_retire_ne_recoit_plus_rien(sup, monkeypatch):
+    s, envois = sup
+    monkeypatch.setenv("DASHWATT_UTILISATEURS", "moi")
+    s.cle_alertes()
+    L = [{"endpoint": f"https://fcm.googleapis.com/{n}", "p256dh": CLE, "auth": AUTH} for n in (1, 2)]
+    chemins.ALERTES.write_text(json.dumps({**alerte.lire(), "abonnements": [L[0]]}))
+    assert s.notifier("x", "y") == 0 and not envois                            # abonné avant qu'on note le compte, pas encore attribué
+    s.changer_alertes(alerte.attribuer)
+    s.changer_alertes(alerte.ajouter, L[1], "parti")
+    vus = []
+    monkeypatch.setattr(s, "pousser", lambda action, entree: vus.append([a["endpoint"][-1] for a in entree["abonnements"]]) or {"codes": [201]})
+    assert s.notifier("x", "y") == 1 and vus == [["1"]]
+    monkeypatch.setenv("DASHWATT_UTILISATEURS", "moi,elle")
+    assert alerte.attribuer({"abonnements": [L[0]]}) == {"abonnements": [L[0]]}        # deux comptes : on ne devine pas
 
 
 PYTHON = shutil.which("python3", path="/usr/bin")

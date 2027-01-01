@@ -37,11 +37,15 @@
         <li>Dans la liste, copiez l'adresse qui commence par <code id="scheme">mymap://</code> et collez-la ci-dessous, sous 5 minutes.</li></ol>
       <label for="i-code">Adresse copiée<input id="i-code" autocomplete="off" spellcheck="false" required></label>
       <p><button type="submit">Terminer</button></p></form>
-    <p class="actions"><button type="button" class="bouton" id="sortir" hidden>Se déconnecter</button> <button type="button" class="bouton" id="changer" hidden>Modifier le mot de passe enregistré</button> <button type="button" class="bouton" id="manuel" hidden>Reconnexion manuelle</button> <button type="button" class="bouton" id="verrouiller" hidden>Verrouiller cette page</button> <button type="button" class="bouton" id="purger" hidden>Supprimer les trajets</button></p>
+    <p class="actions"><button type="button" class="bouton" id="sortir" hidden>Se déconnecter</button> <button type="button" class="bouton" id="changer" hidden>Modifier le mot de passe enregistré</button> <button type="button" class="bouton" id="manuel" hidden>Reconnexion manuelle</button> <button type="button" class="bouton" id="verrouiller" hidden>Verrouiller cette page</button> <button type="button" class="bouton" id="purger" hidden>Supprimer les trajets</button> <button type="button" class="bouton" id="restaurer" hidden>Restaurer les données supprimées</button></p>
     <p class="sous erreur" id="dit-compte" role="alert"></p>
     <dialog id="d-sortir" aria-labelledby="d-titre"><h2 id="d-titre">Se déconnecter</h2>
       <p id="d-dit"></p>
-      <p class="actions"><button type="button" class="bouton" id="d-garder">Conserver les trajets</button> <button type="button" class="bouton danger" id="d-effacer">Tout supprimer</button> <button type="button" class="bouton" id="d-annuler">Annuler</button></p></dialog></div></section>
+      <p class="actions"><button type="button" class="bouton" id="d-garder">Conserver les trajets</button> <button type="button" class="bouton danger" id="d-effacer">Tout supprimer</button> <button type="button" class="bouton" id="d-annuler">Annuler</button></p></dialog>
+    <dialog id="d-confirmer" aria-labelledby="c-titre"><h2 id="c-titre">Confirmation</h2>
+      <form class="champs" id="f-confirmer"><label for="i-confirmer">Mot de passe de confirmation<input type="password" id="i-confirmer" autocomplete="off" required></label>
+        <p class="actions"><button type="submit">Confirmer</button> <button type="button" class="bouton" id="c-annuler">Annuler</button></p></form>
+      <p class="sous erreur" id="dit-confirmer" role="alert"></p></dialog></div></section>
 
   <section id="voiture"><div class="carte"><h2>Votre voiture</h2>
     <ul class="depart" id="trouve"></ul>
@@ -55,7 +59,7 @@
 
   <section id="alertes" hidden><div class="carte"><h2 class="avec-aide">Alerte de recharge <button type="button" class="aide" aria-expanded="false" aria-controls="a-alertes" aria-label="Aide : Alerte de recharge">i</button></h2><p class="sous infobulle" id="a-alertes" hidden>Notification 5 minutes avant 80 %, puis à 80 % si la recharge continue. À activer sur chaque appareil.</p>
     <ul class="depart" id="alerte-etat"></ul>
-    <p class="actions"><button type="button" class="bouton" id="al-activer" hidden>Activer</button> <button type="button" class="bouton" id="al-essai" hidden>Tester</button> <button type="button" class="bouton" id="al-retirer" hidden>Désactiver</button></p>
+    <p class="actions"><button type="button" class="bouton" id="al-activer" hidden>Activer</button> <button type="button" class="bouton" id="al-essai" hidden>Tester</button> <button type="button" class="bouton" id="al-retirer" hidden>Désactiver</button> <button type="button" class="bouton" id="al-seul" hidden>Retirer les autres appareils</button></p>
     <p class="sous" id="dit-alertes" role="status"></p></div></section>
 
   <section id="provisoire"><div class="carte"><h2 class="avec-aide">Personnalisation des calculs <button type="button" class="aide" aria-expanded="false" aria-controls="a-perso" aria-label="Aide : Personnalisation des calculs">i</button></h2><p class="sous infobulle" id="a-perso" hidden>Valeurs par défaut de la e-208, remplacées par vos mesures.</p>

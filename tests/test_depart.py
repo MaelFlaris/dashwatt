@@ -23,7 +23,7 @@ def test_valeurs_de_depart_proches_des_chiffres_publies():
 
 
 @pytest.mark.parametrize("jours,options,attendu", [(4, ["--neuve"], {"vitesse": True, "charge": True}), (45, ["--neuve"], {"charge": True}),
-                                                   (330, [], {"route": False, "charge": False, "lenteur": False})])
+                                                   (330, ["--fin", "2026-12-30"], {"route": False, "charge": False, "lenteur": False})])
 def test_calcul_entier(tmp_path, jours, options, attendu):
     env = {**os.environ, "DASHWATT_DONNEES": str(tmp_path), "PYTHONPATH": os.pathsep.join(str(R / d) for d in ("analyse", "calcul", "cartes"))}
     subprocess.run([sys.executable, R / "demo/fabriquer.py", "--jours", str(jours), *options], env=env, check=True)
@@ -33,8 +33,8 @@ def test_calcul_entier(tmp_path, jours, options, attendu):
     d = json.loads(texte)
     assert {k: d["provisoire"][k] for k in attendu} == attendu
     assert "DEMONSTRATION" not in texte and not [c for c in d["controles"] if "manque" in c["titre"]]
-    assert (d["factures"] is None) == bool(options)
-    assert d["prix"]["source"] == ("suppose" if options else "france")        # personne n'a choisi 0,50 € : la page ne doit pas le prétendre
+    assert (d["factures"] is None) == ("--neuve" in options)
+    assert d["prix"]["source"] == ("suppose" if "--neuve" in options else "france")        # personne n'a choisi 0,50 € : la page ne doit pas le prétendre
 
 
 def test_assez_de_trajets_par_temps_chaud(tmp_path):

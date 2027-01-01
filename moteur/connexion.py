@@ -6,7 +6,7 @@ le collecteur étant arrêté (deux programmes qui renouvellent le même jeton s
     connexion.py premiere      entrée : {"marque", "pays", "email", "mot_de_passe"}
     connexion.py reconnecter   entrée : idem ; ne remplace que le jeton
     connexion.py preparer      prépare une connexion à la main pour un compte déjà relié
-    connexion.py code          entrée : {"code"} ; finit une connexion à la main
+    connexion.py code          entrée : {"code", "titulaire"} ; finit une connexion à la main, si le compte contient toujours la voiture suivie
 
 Les identifiants arrivent par l'entrée standard : ni la ligne de commande, ni les journaux ne les voient.
 Dernière ligne de sortie, en JSON : {"message", "detail"} ; "detail" (où l'échec a eu lieu, sans aucune donnée) va au journal. Codes : 0 réussi, 2 refusé, 3 autre échec, 4 à finir à la main, 5 service en panne.
@@ -19,8 +19,9 @@ import os
 import re
 import sys
 import tempfile
+import time
 import traceback
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 CONFIG, ATTENTE = "config.json", "connexion-en-attente.json"
 MOTS = r"(password|mot de passe|login|identifiant|passwort|kennwort|contraseña|senha|wachtwoord)"
@@ -109,17 +110,52 @@ def nouvelle(ident):
 
 
 def en_attente(cfg, g, url, scheme):
-    ranger(ATTENTE, {"cfg": cfg, "verificateur": g.code_verifier, "url": url, "scheme": scheme})
+    """`state` et la date : serveur.py n'accepte que la réponse à cette demande-ci, pendant dix minutes."""
+    ranger(ATTENTE, {"cfg": cfg, "verificateur": g.code_verifier, "url": url, "scheme": scheme,
+                     "state": parse_qs(urlparse(url).query)["state"][0], "quand": time.time()})
 
 
-def finir(cfg, g, code):
+def oublier_attente():
+    if os.path.exists(ATTENTE):
+        os.unlink(ATTENTE)
+
+
+def finir(cfg, g, code, titulaire=None):
     g.connect_with_code(code)
     if not g.refresh_token:
         return dire(3, "Connexion non confirmée par le constructeur. Réessayez plus tard.")
+    if titulaire and (refus := autre_voiture(cfg, g, titulaire)):
+        return dire(3, refus)
     ranger(CONFIG, {**cfg, "refresh_token": g.refresh_token})
-    if os.path.exists(ATTENTE):
-        os.unlink(ATTENTE)
+    oublier_attente()
     return dire(0, "Compte relié.")
+
+
+def voitures(cfg, g):
+    """Les numéros de série du compte qui vient de répondre, demandés comme le fait le collecteur. None si le service ne répond pas."""
+    import requests
+    from psa_car_controller.psa.connected_car_api.configuration import Configuration
+    for n in range(3):
+        time.sleep(2 * n)
+        try:
+            r = requests.get(Configuration().host + "/user/vehicles", params={"client_id": cfg["client_id"]}, timeout=30,
+                             headers={"Accept": "application/hal+json", "Authorization": f"Bearer {g.access_token}", "x-introspect-realm": cfg["realm"]})
+            if r.status_code == 200:
+                return {v["vin"] for v in r.json()["_embedded"]["vehicles"]}
+        except (requests.RequestException, ValueError, LookupError, TypeError):
+            continue
+    return None
+
+
+def autre_voiture(cfg, g, titulaire):
+    """À la main, on peut se connecter avec un autre compte que celui annoncé : ses trajets se mélangeraient aux anciens. Le message de refus, ou None."""
+    if hashlib.sha256(str(cfg["customer_id"]).encode()).hexdigest()[:16] != titulaire or not os.path.exists("cars.json"):
+        return None                            # rien à mélanger : superviseur.py met de côté les données d'un autre titulaire
+    suivies = {v.get("vin") for v in lire("cars.json")} - {None}
+    vues = voitures(cfg, g) if suivies else set()
+    if vues is None:
+        return "Vérification de la voiture impossible. Réessayez plus tard."
+    return "Ce compte ne contient pas la voiture suivie. Accès actuel conservé." if suivies and not suivies & vues else None
 
 
 def debout(g):
@@ -166,9 +202,10 @@ def main():
             return dire(4, "Connexion manuelle prête.")
         if action == "code":
             a = lire(ATTENTE)
+            oublier_attente()                  # un seul essai par demande, réussi ou non
             g, _ = gestionnaire(a["cfg"])
             g.code_verifier = a["verificateur"]
-            return finir(a["cfg"], g, entree["code"])
+            return finir(a["cfg"], g, entree["code"], entree.get("titulaire"))
     except Exception as e:                                    # noqa: BLE001
         if action == "code":
             return dire(3, "Code invalide ou expiré. Recommencez.", e)

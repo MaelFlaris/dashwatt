@@ -24,6 +24,8 @@ FUSEAU = os.environ.get("TZ") if "/" in os.environ.get("TZ", "") else "Europe/Pa
 
 TITULAIRE = DONNEES / "titulaire"         # empreinte du compte à qui sont ces trajets, jamais son numéro
 ANCIENS = DONNEES / "anciens-comptes"      # les données d'un compte précédent, mises de côté
+CORBEILLE = DONNEES / "corbeille"         # supprimé ou remplacé depuis la page, récupérable sept jours (corbeille.py)
+JOURNAL = DONNEES / "actions.log"         # qui a demandé quoi depuis la page
 BASE = COLLECTE / "info.db"
 RELEVES = COLLECTE / "releves.jsonl"
 RECUS = COLLECTE / "import.json"           # l'historique que la greffe vient de recevoir du constructeur
