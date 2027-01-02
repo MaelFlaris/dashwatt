@@ -158,8 +158,7 @@ def test_proxy_qui_authentifie_deja(web):
     bon = {**ici, "X-DashWatt-Proxy": "s" * 40, "Remote-User": "moi"}
     assert d("GET", "/reglages", **bon)[0] == 200 and "demo" in json.loads(d("GET", "/api/etat", **bon)[1])
     assert d("GET", "/", Host="autre.fr", X_DashWatt_Proxy="s" * 40)[0] == 403
-    r = d("POST", "/api/effacer", '{"tout": true}', X_DashWatt="1", **bon)                # aucun mot de passe de confirmation défini : fermé
-    assert r[0] == 403 and "DASHWATT_CONFIRMATION" in r[1].decode() and not s.recu
+    assert d("POST", "/api/effacer", '{"tout": true}', X_DashWatt="1", **bon)[0] == 200 and s.recu == ["effacer"]
     web("dix-caracteres", "voiture.exemple.fr", "s" * 40)          # les deux à la fois : permis
 
 
@@ -321,13 +320,17 @@ def test_l_en_tete_statique_ne_change_rien_sans_autorisation(web):
     assert d("POST", "/api/connexion", json.dumps(valables["connexion"]), X_DashWatt="1", X_DashWatt_Accord=a, **H)[0] == 200 and len(s.recu) == 1
 
 
-def test_ferme_par_defaut_hors_de_cet_ordinateur(web):
-    for args in (("", "voiture.exemple.fr", "s" * 40, "moi"), ("", "", "s" * 40, "moi")):
-        s, d = web(*args)
-        for action, corps in SENSIBLES:
-            corps = corps if isinstance(corps, str) else json.dumps(corps)
-            assert d("POST", f"/api/{action}", corps.encode(), Host="localhost", X_DashWatt="1", X_DashWatt_Proxy="s" * 40, Remote_User="moi")[0] == 403, action
-        assert not s.recu and d("POST", "/api/confirmer", '{"mot": ""}', X_DashWatt="1", X_DashWatt_Proxy="s" * 40, Remote_User="moi")[0] == 403
+def test_connexion_en_amont_sans_mot_de_passe_ici(web):
+    """Le compte transmis par le proxy suffit, et lui seul : ni un autre compte, ni un autre site, ni un voisin du réseau."""
+    for action, corps in SENSIBLES[:-4]:
+        corps = (corps if isinstance(corps, str) else json.dumps(corps)).encode()
+        s, d = web("", "voiture.exemple.fr", "s" * 40, "moi")
+        H = {"Host": "voiture.exemple.fr", "X-DashWatt-Proxy": "s" * 40, "Remote-User": "moi", "X-DashWatt": "1", "Origin": "https://voiture.exemple.fr"}
+        for change in ({"Remote-User": "autre"}, {"Remote-User": None}, {"X-DashWatt-Proxy": None}, {"X-DashWatt": None}, {"Origin": None}, {"Origin": "https://mechant.example"}, {"Sec-Fetch-Site": "cross-site"}):
+            assert d("POST", f"/api/{action}", corps, **{**H, **change})[0] == 403, (action, change)
+        assert not s.recu and json.loads(d("GET", "/api/etat", **{k: v for k, v in H.items() if k != "Origin"})[1])["confirmer"] is False
+        assert d("POST", f"/api/{action}", corps, **H)[0] == 200, action
+    assert d("POST", "/api/confirmer", '{"mot": ""}', **H)[0] == 404
 
 
 AUTRE = "https://updates.push.services.mozilla.com/wpush/autre"

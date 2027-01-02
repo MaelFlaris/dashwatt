@@ -57,7 +57,7 @@ Toutes les variables sont facultatives.
 |---|---|
 | `DASHWATT_HOTES` | Noms de domaine autorisés, séparés par des virgules |
 | `DASHWATT_MOT_DE_PASSE` | Mot de passe de la page, 10 caractères minimum |
-| `DASHWATT_CONFIRMATION` | Mot de passe des actions sensibles, 10 caractères minimum. Par défaut, celui de la page |
+| `DASHWATT_CONFIRMATION` | Mot de passe redemandé avant une action sensible, 10 caractères minimum. Par défaut, celui de la page |
 | `DASHWATT_PROXY_SECRET` | Secret transmis par un proxy authentifié, 32 caractères minimum |
 | `DASHWATT_UTILISATEURS` | Comptes du proxy autorisés, séparés par des virgules. Obligatoire avec le secret, sauf si un mot de passe est défini |
 | `DASHWATT_VIN` | Voiture à suivre, si le compte en contient plusieurs |
@@ -71,7 +71,7 @@ Import de l'historique, factures, sauvegarde et développement : voir le [guide]
 - **Identifiants enregistrés en clair** si « Rester connecté » est coché. Protégez la machine et ses sauvegardes.
 - **Aucun envoi de trajets ni de positions**. Seuls sortent les identifiants, vers le constructeur, et les alertes chiffrées, vers le service de notification du navigateur.
 - **Lecture seule** : aucune commande n'est envoyée à la voiture.
-- **Confirmation** : en accès distant, connexion, suppression, import, réglages et ajout d'un appareil redemandent le mot de passe.
+- **Confirmation** : si un mot de passe est défini, il est redemandé pour la connexion, la suppression, l'import, les réglages et l'ajout d'un appareil.
 - **Suppression** : données récupérables pendant 7 jours, accès au compte effacé immédiatement.
 
 ## Limites

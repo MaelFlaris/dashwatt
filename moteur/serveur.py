@@ -9,8 +9,9 @@ l'en-tête X-DashWatt-Proxy ; sans lui, rien ne sort, même pour un voisin qui j
 Il faut alors DASHWATT_UTILISATEURS, les seuls comptes du proxy (en-tête Remote-User) qui passent, pour lire comme pour agir, ou un mot de
 passe. Avec les deux, une session du proxy ne suffit pas : la page demande aussi son mot de passe, et la session ouverte n'est valable que pour ce compte.
 
-Une session ouverte ne suffit pas pour relier, supprimer, remplacer un fichier ou abonner un appareil : ces actions redemandent un
-mot de passe (DASHWATT_CONFIRMATION, à défaut DASHWATT_MOT_DE_PASSE), échangé contre une autorisation qui sert une fois, sous deux minutes.
+Avec un mot de passe (DASHWATT_CONFIRMATION, à défaut DASHWATT_MOT_DE_PASSE), une session ouverte ne suffit pas pour relier, supprimer,
+remplacer un fichier ou abonner un appareil : il est redemandé, contre une autorisation qui sert une fois, sous deux minutes. Derrière un
+proxy qui authentifie, sans mot de passe défini ici, le compte transmis par le proxy suffit.
 L'en-tête X-DashWatt n'est pas un secret : il empêche un autre site d'agir à travers le navigateur.
 """
 import gzip
@@ -109,7 +110,7 @@ class Acces:
         self.confirmation = confirmation or self.passe
         if self.confirmation and len(self.confirmation) < 10:
             raise SystemExit("DASHWATT_CONFIRMATION est trop court : 10 caractères au moins.")
-        self.exige = bool(self.confirmation or self.hotes or self.secret)        # fermé par défaut dès que la page sort de cet ordinateur
+        self.exige = bool(self.confirmation)
         self.essais, self.verrou = {}, threading.Lock()
         self.accords, self.liaison, self.lectures = {}, None, {}
 
@@ -169,7 +170,7 @@ class Acces:
         with self.verrou:
             fin, a_qui = self.accords.get(accord or "", (0, None))
         if fin <= time.monotonic() or a_qui != qui:
-            raise Refus(403, "Confirmation requise." if self.confirmation else "Action désactivée : définissez DASHWATT_CONFIRMATION sur le serveur.")
+            raise Refus(403, "Confirmation requise.")
 
     def prendre(self, accord, qui):
         """Retire l'autorisation et la renvoie : deux demandes simultanées ne peuvent pas s'en servir."""
@@ -287,7 +288,7 @@ class Page(BaseHTTPRequestHandler):
             return self.json(200, self.etat()) if entre else self.json(401, {"entrer": True})
         if not entre and nom not in LIBRES:
             return self.repondre(302, Location="/reglages?mesures") if nom in ("", "index.html") else self.repondre(401, b"{}")
-        if nom == "donnees.json" and self.acces.exige and self.acces.premiere_lecture(self.qui(), self.adresse()):
+        if nom == "donnees.json" and self.acces.hotes and self.acces.premiere_lecture(self.qui(), self.adresse()):
             noter("lecture", self.qui(), f"depuis {self.adresse()}")
         if nom in ("", "index.html"):
             return self.fichier("index.html") if (chemins.PAGE / "donnees.json").exists() else self.repondre(302, Location="/reglages")
@@ -407,8 +408,8 @@ class Page(BaseHTTPRequestHandler):
         if chemin == "/api/sortir":
             return self.json(200, {}, Set_Cookie="dashwatt=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
         if chemin == "/api/confirmer":
-            if not self.acces.confirmation:
-                raise Refus(403, "Action désactivée : définissez DASHWATT_CONFIRMATION sur le serveur.")
+            if not self.acces.exige:
+                raise Refus(404, "Inconnu.")
             self.acces.essayer(self.objet(corps).get("mot", ""), self.acces.confirmation, self.adresse())
             return self.json(200, {"accord": self.acces.accorder(self.qui())})
         if self.demo and chemin != "/api/reglages":
@@ -545,8 +546,6 @@ class Page(BaseHTTPRequestHandler):
 def creer(superviseur, demo=False, port=None, ecoute=None):
     acces = Acces(os.environ.get("DASHWATT_MOT_DE_PASSE"), os.environ.get("DASHWATT_HOTES", ""), os.environ.get("DASHWATT_PROXY_SECRET"),
                   os.environ.get("DASHWATT_UTILISATEURS"), os.environ.get("DASHWATT_CONFIRMATION"))
-    if acces.exige and not acces.confirmation:
-        print("actions sensibles désactivées : définissez DASHWATT_CONFIRMATION (voir le guide)", flush=True)
     classe = type("PageDashWatt", (Page,), {"sup": superviseur, "acces": acces, "demo": demo, "memoire": {}})
     web = ThreadingHTTPServer((ecoute or os.environ.get("DASHWATT_ECOUTE", "127.0.0.1"),
                                int(os.environ.get("DASHWATT_PORT", "8208")) if port is None else port), classe)
