@@ -39,7 +39,7 @@ function montrer(x) {
   for (const id of ['#voiture', '#provisoire', '#fichiers']) $(id).hidden = nu;
   $('#alertes').hidden = nu || x.demo; alertes();
   document.body.classList.toggle('accueil', nu); $('#logo').hidden = !nu;
-  $('#titre').textContent = nu ? 'Suivi de votre voiture' : 'Compte et réglages'; $('#t-compte').textContent = x.relie ? 'Votre compte' : 'Se connecter';
+  $('#titre').textContent = nu ? 'DashWatt' : 'Compte et réglages'; $('#t-compte').textContent = x.relie ? 'Votre compte' : 'Se connecter';
   cases($('#cases'), !x.relie ? [] : [
     ['État', etat === 'ok' ? 'Connecté' : etat === 'mort' ? 'Déconnecté' : etat === 'inconnu' ? 'Démarrage' : 'Connexion interrompue', etat === 'ok' ? '' : J.message],
     ['Session renouvelée', J.renouvele ? depuis(J.renouvele) : '—', ''],

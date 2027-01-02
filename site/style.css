@@ -330,7 +330,7 @@ label:has(>input[type=checkbox]){min-height:44px}.tableau-triable th button{min-
 /* une phrase par graphique ; le reste dans un seul repli, discret, en bas de page */
 .desc:empty,.note:empty,#tr-note:empty{display:none}.infos{margin-top:14px;color:var(--doux)}.infos>summary{font-size:.84rem;padding:8px 0;cursor:pointer}.infos .note{margin:6px 0 0}
 .infos:not(:has(.note:not(:empty):not([hidden]))){display:none}
-#s-route.replie .infos{display:block}header .coupe{font-weight:600}
+#s-route.replie .infos{display:block}header .coupe{font-weight:600}#modele{font-size:1rem;font-weight:400;margin-left:.35em;display:inline-block}
 #vit-qui{font-weight:inherit}
 .reglages dialog{max-width:30rem;padding:20px;color:var(--texte);background:var(--carte,var(--fond));border:1px solid var(--bord);border-radius:12px}.reglages dialog::backdrop{background:#0009}
 .reglages .actions button.danger{color:var(--action);border-color:var(--action)}.reglages .actions button[hidden],.reglages .champs label[hidden]{display:none}

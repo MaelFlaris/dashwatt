@@ -167,7 +167,7 @@ function pages() {
   document.body.dataset.page = ici ? 'sujet' : S.length ? 'menu' : 'accueil';
   const tape = v.querySelector('.cherche input'), avant = tape && [tape.value, tape === document.activeElement];      // la page se redessine à chaque relevé : la recherche en cours reste
   v.querySelectorAll(':scope>.sous-menu,:scope>.fil,:scope>.suite').forEach(x => x.remove());
-  document.title = `${(ici || v).dataset[ici ? 'court' : 'nom']} · ${nomVoiture(donnees)}`;
+  document.title = `${(ici || v).dataset[ici ? 'court' : 'nom']} · DashWatt`;
   if (!S.length) return;
   if (!ici) {
     const R = reperes(donnees), n = document.createElement('nav'); n.className = 'sous-menu'; n.setAttribute('aria-label', v.dataset.nom);
@@ -234,7 +234,7 @@ function rendre(D) {
   const B = D.bilan, V = D.vitesse, C = D.charge, F = D.factures, U = D.usage;
   const a = v => V.courbe.find(x => x.v === v);
 
-  $('header h1').textContent = D.voiture?.nom ? `${D.voiture.marque} ${D.voiture.nom}`.trim() : 'Votre voiture';
+  $('#modele').textContent = [D.voiture?.marque, D.voiture?.nom].filter(Boolean).join(' ');
   { const c = $('#lien-compte'), ok = D.jeton?.etat === 'ok'; c.textContent = ok ? 'Compte connecté' : 'Se connecter'; c.classList.toggle('coupe', !ok); }
   $('#periode').textContent = `${pluriel(B.trajets, 'trajet')} et ${f(B.km)} km mesurés, du ${B.debut} au ${B.fin}`;
   { const P = D.provisoire, L = P ? [P.vitesse && !P.lent || P.route || P.moyenne ? 'consommation' : '', P.charge ? 'recharge' : ''].filter(Boolean) : [], z = $('#provisoire');
@@ -289,7 +289,7 @@ function rendre(D) {
   { const Z = D.vitesse_hiver, x = Z && a(Z.v), d = x && Z.c - x.c, r = V.rapides, sur = Z && Math.abs(d) < .1 * x.c;
     const c110 = a(110), c90 = a(90), P = D.provisoire?.vitesse; $('#vit-qui').textContent = P ? 'valeurs par défaut' : 'votre voiture';
     expliquer('#vit-desc', P ? D.provisoire.lent ? 'Inclut des valeurs par défaut : requis, 50 km à plus de 80 km/h.' : `Valeurs par défaut : ${manqueVitesse(D)}.` :
-      `À 110 km/h, ${f(c110.c)} % aux 100 km, contre ${f(c90.c)} à 90.${r.km < 200 ? ` Marge large : peu de données au-dessus de ${r.seuil} km/h.` : ''}`, P ? `Valeurs par défaut : EV Database, e-208 de 50 kWh.${D.voiture && !D.voiture.connue ? ' La vôtre peut différer.' : ''}` : `${pluriel(V.n, 'trajet')} à plus de ${V.seuil} °C uniquement. Vitesse moyennée sur 2 minutes.`); }
+      `À 110 km/h, ${f(c110.c)} % aux 100 km, contre ${f(c90.c)} à 90.${r.km < 200 ? ` Marge large : peu de données au-dessus de ${r.seuil} km/h.` : ''}`, P ? D.voiture?.connue ? 'Valeurs par défaut : EV Database, e-208 de 50 kWh.' : 'Valeurs par défaut : EV Database, ramenées à votre batterie. Votre voiture peut différer.' : `${pluriel(V.n, 'trajet')} à plus de ${V.seuil} °C uniquement. Vitesse moyennée sur 2 minutes.`); }
   { const s = $('#g-vitesse'), g = cadre(), h = [12, 278];
     const X = v => g[0] + v / 130 * (g[1] - g[0]), Y = c => h[1] - Math.min(c, 100) / 100 * (h[1] - h[0]);
     axes(s, X, Y, etroit() ? [0, 30, 60, 90, 120] : [0, 20, 40, 60, 80, 100, 120], [0, 25, 50, 75, 100], g, 296);
@@ -419,7 +419,7 @@ function rendre(D) {
     `<b>Capacité.</b> La voiture transmet un pourcentage, pas des kWh. ` + (D.capacite?.coherent ? `Mesurée : ${marge([D.capacite.bas, D.capacite.haut], 1)} kWh utiles (${pluriel(D.capacite.n, 'recharge')} facturée${D.capacite.n > 1 ? 's' : ''})` :
       `Estimée : ${un(D.capacites_kwh[0])} kWh (13 % d'usure) à ${un(D.capacites_kwh[1])} kWh (neuve)`) + `, soit ${marge(D.capacites_kwh.map(k => B.points / B.km * k), 1)} kWh aux 100 km.` +
       (D.capacite?.coherent ? '' : D.capacite ? ' Factures et recharges mesurées incohérentes.' : '') +
-      (D.voiture && !D.voiture.kwh && !D.voiture.connue ? ' Modèle inconnu : valeurs de la e-208 de 50 kWh.' : ''),
+      (D.voiture && !D.voiture.kwh && !D.voiture.connue ? ' Modèle inconnu : batterie de 50 kWh supposée, à corriger dans les réglages.' : ''),
     '<b>Vitesse.</b> Moyenne sur 2 minutes : variations plus courtes non visibles.',
     ...(V.controle ? [`<b>Précision du calcul.</b> Erreur médiane de ${f(V.controle.mediane, 0)} %, maximum ${f(V.controle.pire, 0)} %, sur ${V.controle.n} trajets de plus de 20 km.`] : []),
     ...D.controles.filter(c => c.gravite === 'info').map(c => `<b>${esc(c.titre)}.</b> ${esc(c.detail)}`),

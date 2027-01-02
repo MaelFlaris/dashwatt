@@ -333,11 +333,21 @@ class Curieux(threading.Thread):
             time.sleep(30)
 
 
-def une_seule(voitures, vin=None):
-    """La voiture suivie : celle qu'on a choisie, sinon la première électrique (pas la 208 essence du foyer), sinon celle qui a une prise."""
+def moteurs(corps):
+    """{numéro de série: motorisation} annoncées par le compte. Plus sûr que la table du collecteur, qui croit électrique tout modèle inconnu."""
+    try:
+        return {v["vin"]: str(v.get("motorization") or "").lower() for v in json.loads(corps)["_embedded"]["vehicles"]}
+    except (ValueError, LookupError, TypeError, AttributeError):
+        return {}
+
+
+def une_seule(voitures, vin=None, annonces=None):
+    """La voiture suivie : celle qu'on a choisie, sinon la première électrique (pas l'essence du foyer), sinon celle qui a une prise."""
     if not voitures:
         return
-    ordre = (lambda v: vin and v.vin == vin, lambda v: v.is_electric(), lambda v: v.has_battery(), lambda v: "208" in str(v.label))
+    dit = lambda v: (annonces or {}).get(v.vin)
+    ordre = (lambda v: vin and v.vin == vin, lambda v: "electric" in dit(v) if dit(v) else v.is_electric(),
+             lambda v: "hybrid" in dit(v) if dit(v) else v.has_battery())
     choix = next((v for voulue in ordre for v in voitures if voulue(v)), voitures[0])
     voitures[:] = [choix]
 
@@ -363,6 +373,8 @@ def installer():
                     memoire["curieux"].start()
             else:
                 archiver(f"collecteur:{response_type}", response.data)
+                if (m := moteurs(response.data)):
+                    memoire["moteurs"] = m
         except Exception as ex:
             print("enregistreur :", type(ex).__name__, file=sys.stderr)
         return lire_reponse(self, response, response_type)
@@ -384,7 +396,7 @@ def installer():
         r = voitures(self)
         if not self.vehicles_list and memoire.get("liste") == 404:
             print("aucune voiture compatible", flush=True)          # lu par jeton.py
-        une_seule(self.vehicles_list, os.environ.get("DASHWATT_VIN"))
+        une_seule(self.vehicles_list, os.environ.get("DASHWATT_VIN"), memoire.get("moteurs"))
         self.vehicles_list.save_cars()
         return r
 

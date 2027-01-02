@@ -146,3 +146,24 @@ def test_la_voiture_suivie_est_l_electrique():
         L = list(foyer)
         greffe.une_seule(L, vin)
         assert [v.vin for v in L] == [attendue]
+    # Un diesel absent de la table passe pour une électrique de 46 kWh : ce que le compte annonce l'emporte.
+    diesel, nouvelle = V("4", "unknown", 46, 0), V("5", "unknown", 46, 0)
+    corps = json.dumps({"_embedded": {"vehicles": [{"vin": "4", "motorization": "Thermic"}, {"vin": "5", "motorization": "Electric"}, {"vin": "2", "motorization": "Hybrid"}]}})
+    for foyer, attendue in (([diesel, nouvelle], "5"), ([diesel, hybride], "2"), ([diesel], "4")):
+        L = list(foyer)
+        greffe.une_seule(L, None, greffe.moteurs(corps))
+        assert [v.vin for v in L] == [attendue]
+    assert greffe.moteurs("panne") == greffe.moteurs('{"_embedded": null}') == {}
+
+
+@pytest.mark.parametrize("label,brand,kwh,nom,lue,connue", [
+    ("e-208", "Peugeot", 46, "e-208", 46, True), ("E-5008 73 kWh GT", "PEUGEOT", 73, "E-5008 73 kWh GT", 73, False),
+    ("Citroën ë-SpaceTourer 75 kWh", "Citroën", 69, "ë-SpaceTourer 75 kWh", 69, False), ("Mokka-e", "Opel", 46, "Mokka-e", 46, False),
+    ("unknown", "Peugeot", 46, "", None, False)])
+def test_la_voiture_affichee_est_celle_du_compte(tmp_path, monkeypatch, label, brand, kwh, nom, lue, connue):
+    """Aucune batterie de e-208 attribuée d'office à un modèle inconnu."""
+    import voiture
+    monkeypatch.setattr(chemins, "COLLECTE", tmp_path)
+    (tmp_path / "cars.json").write_text(json.dumps([{"label": label, "brand": brand, "battery_power": kwh}]))
+    v = voiture.lire()
+    assert (v["nom"], v["kwh"], v["connue"]) == (nom, lue, connue) and v["marque"]
